@@ -1,5 +1,8 @@
 # garimpo
 
+**Português (Brasil)** | [English](docs/README.en.md)
+
+
 Ofertas de **informática com 50% de desconto ou mais**, cupons incluídos, nas principais lojas do Brasil. Só aparecem **produtos novos** de **marcas boas**.
 
 **CPU · GPU · Monitores · Notebooks · SSD · RAM · Placas-mãe · Fontes · Gabinetes · Coolers · Videogames · Controles · Teclados · Mouses · Fones**
