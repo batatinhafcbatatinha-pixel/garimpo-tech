@@ -5,6 +5,7 @@
 //   deals   — ofertas com >= MIN_DISCOUNT comprovado, só novos, só marcas boas
 //   radar   — posts de cupom em hardware sem como comprovar os 50% (últimas RADAR_HOURS)
 //   coupons — cupons gerais de loja (ex.: "R$ 250 OFF acima de R$ 999")
+//   streaming — promoções de assinatura (Netflix, Disney+, Max, Spotify...), das últimas STREAMING_HOURS
 
 import { writeFile, readFile, mkdir, rename } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
@@ -12,7 +13,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { detectCategory, detectBrand, extractSpecs, isNew, strip, moboSlotsFromSpec, modelKey } from './classify.mjs';
+import { detectCategory, detectBrand, extractSpecs, isNew, strip, moboSlotsFromSpec, modelKey, detectStreaming, streamingPeriod, streamingDuration } from './classify.mjs';
 import { verify, checkRadar, recordPrice, prune, loadJson, saveJson, dayOf } from './history.mjs';
 import { loadState, applyState, captureState } from './state.mjs';
 import { enrichExternal } from './external.mjs';
@@ -21,6 +22,8 @@ const MIN_DISCOUNT = +(process.env.MIN_DISCOUNT || 50);
 const KEEP_HOURS = +(process.env.KEEP_HOURS || 72);
 const RADAR_HOURS = +(process.env.RADAR_HOURS || 48);
 const COUPON_HOURS = +(process.env.COUPON_HOURS || 36);
+// promoção de assinatura costuma valer por dias, não minutos
+const STREAMING_HOURS = +(process.env.STREAMING_HOURS || 168);
 // DATA_FILE: caminho de saída (o servidor local usa data/local/deals.json)
 const OUT = process.env.DATA_FILE ? pathToFileURL(resolve(process.env.DATA_FILE)) : new URL('../data/deals.json', import.meta.url);
 const PREV_URL = process.env.PREV_URL || '';
@@ -207,6 +210,8 @@ function fromPromobitOffer(o) {
     EXPIRED_IDS.add(`pb-${o.offerId}`);
     return null;
   }
+  // promoção de assinatura (Netflix, Disney+...): vai para a lista de streaming, não para as de hardware
+  if (fromPromobitStreaming(o)) return null;
   const store = storeKey(o.storeName, o.storeDomain);
   if (!store) return null;
   const price = +o.offerPrice;
@@ -231,6 +236,32 @@ function fromPromobitOffer(o) {
   });
 }
 
+function fromPromobitStreaming(o) {
+  const title = (o.offerTitle || '').trim();
+  if (!title || detectCategory(title)) return false;
+  const service = detectStreaming(`${title} ${o.storeName || ''}`);
+  if (!service) return false;
+  const price = +o.offerPrice;
+  const oldPrice = +o.offerOldPrice;
+  const coupon = typeof o.offerCoupon === 'string' && o.offerCoupon.length < 40 ? o.offerCoupon.trim() : null;
+  addStreaming({
+    id: `pb-${o.offerId}`,
+    service,
+    title,
+    // R$ 0,01 é como o Promobit marca "grátis"
+    price: price > 0.01 ? price : 0,
+    oldPrice: oldPrice > price ? oldPrice : null,
+    period: streamingPeriod(title, title.search(/R\$/)),
+    duration: streamingDuration(title),
+    coupon,
+    url: `https://www.promobit.com.br/oferta/${o.offerSlug}/`,
+    image: o.offerPhoto ? `https://i.promobit.com.br/268${o.offerPhoto.startsWith('/') ? '' : '/'}${o.offerPhoto}` : null,
+    postedAt: o.offerPublished ? new Date(String(o.offerPublished).replace(/([+-]\d{2})(\d{2})$/, '$1:$2')).toISOString() : null,
+    via: 'Promobit',
+  });
+  return true;
+}
+
 async function promobit() {
   // [caminho, páginas extras via cursor]
   const pages = [
@@ -239,6 +270,15 @@ async function promobit() {
     ['/promocoes/monitor/s/', 5],
     ['/promocoes/monitor-gamer/s/', 4],
     ['/promocoes/monitor-4-k/s/', 2],
+    ['/promocoes/tv/s/', 4],
+    ['/promocoes/tv-samsung/s/', 1],
+    ['/promocoes/tv-lg/s/', 1],
+    ['/promocoes/tv-sony/s/', 1],
+    ['/promocoes/tv-tcl/s/', 1],
+    // streaming: planos de assinatura aparecem nessas
+    ['/promocoes/filmes-musica-e-seriados/', 2],
+    ['/promocoes/loja/melhor-plano/', 1],
+    ['/promocoes/loja/globoplay/', 0],
     ['/promocoes/hd-ssd/s/', 5],
     ['/promocoes/memoria-ram/s/', 5],
     ['/promocoes/notebooks/s/', 5],
@@ -329,7 +369,7 @@ async function kabum() {
   const queries = [
     'placa de video', 'processador', 'monitor', 'ssd', 'memoria ram', 'notebook', 'placa mae',
     'cooler', 'water cooler', 'gabinete', 'fonte', 'teclado', 'mouse', 'headset', 'fone de ouvido',
-    'playstation 5', 'xbox series', 'nintendo switch',
+    'playstation 5', 'xbox series', 'nintendo switch', 'smart tv',
   ];
   const out = [];
   let ok = 0;
@@ -400,7 +440,7 @@ async function amazon() {
   const queries = [
     'placa de video', 'processador', 'monitor gamer', 'ssd nvme', 'memoria ram ddr5', 'memoria ram ddr4', 'notebook', 'placa mae',
     'water cooler', 'air cooler', 'gabinete gamer', 'fonte atx', 'teclado mecanico', 'mouse gamer', 'headset gamer',
-    ['fone de ouvido bluetooth', 'electronics'], ['console', 'videogames'],
+    ['fone de ouvido bluetooth', 'electronics'], ['console', 'videogames'], ['smart tv', 'electronics'],
   ];
   const out = [];
   let ok = 0;
@@ -502,6 +542,15 @@ function addCoupon(c) {
   if (!ex || (c.postedAt || '') > (ex.postedAt || '')) COUPONS.set(key, { ...c, code: c.code.toUpperCase(), id: key });
 }
 
+// ------------------------------------------------------------------ promoções de streaming
+const STREAMING = new Map();
+function addStreaming(s) {
+  if (!s.service || !s.title || !(s.price >= 0)) return;
+  const discount = s.oldPrice > s.price ? Math.round((1 - s.price / s.oldPrice) * 100) : null;
+  const ex = STREAMING.get(s.id);
+  if (!ex || (s.postedAt || '') >= (ex.postedAt || '')) STREAMING.set(s.id, { ...s, title: s.title.replace(/\s+/g, ' ').trim(), price: round2(s.price), discount });
+}
+
 // ------------------------------------------------------------------ Telegram (canais públicos de promoção)
 // t.me/s/<canal> é a prévia pública do canal: HTML simples, sem login. É de onde vêm os posts do tipo
 // "Processador AMD Ryzen 7 5700X - R$895 - Cupom BAIXOU - meli.la/...".
@@ -521,7 +570,7 @@ const tgText = (html) =>
 // códigos de cupom são sempre em MAIÚSCULAS nos posts; a palavra "cupom" pode vir de qualquer jeito
 const COUPON_RE = /[Cc][Uu][Pp][Oo][MmNn][Ss]?\s*:?\s*([A-Z0-9][A-Z0-9_-]{3,30})\b(?:\s*\+\s*([A-Z0-9][A-Z0-9_-]{3,30})\b)?/;
 const NOT_CODE = /^(HTTPS?|DESTA|DESSA|DESCONTO|LOJA|APP|NO|NA|PARA|VALIDO|ABAIXO|ACIMA|EXCLUSIVO|AQUI|LINK|OFF)$/;
-const SKIP_LINK = /t\.me\/|telegram|nerdofertas|ofertou\.ai|promoavisa|whatsapp|instagram|bit\.ly\/grupo|linktr\.ee|tr\.ee\/|economisterpromocoes|ofertascriticalhits|x\.com\/|twitter\.com/i;
+const SKIP_LINK = /t\.me\/|telegram|nerdofertas|ofertou\.ai|promoavisa|whatsapp|instagram|bit\.ly\/grupo|linktr\.ee|tr\.ee\/|economisterpromocoes|ofertascriticalhits|\/\/(www\.)?x\.com\/|twitter\.com/i;
 
 function parseTelegramPost(text, meta) {
   const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
@@ -555,6 +604,39 @@ function parseTelegramPost(text, meta) {
       if (m) addCoupon({ store, code: m[2], title: m[1].trim(), discount: m[1].trim(), url, postedAt: meta.postedAt, via: `@${meta.channel}` });
     }
     return;
+  }
+
+  // Promoção de assinatura: "Disney+ Padrão Anual por R$ 33,99/mês — link"
+  if (!lines.slice(0, 5).some((l) => detectCategory(unTag(l)))) {
+    // o serviço tem de estar no começo do post (rodapé "teste o Prime grátis" não conta)
+    const service = detectStreaming(lines.slice(0, 3).join('\n'));
+    if (service) {
+      const link = [...text.matchAll(/https?:\/\/[^\s<>"']+/g)].map((m) => m[0]).find((u) => !SKIP_LINK.test(u));
+      // preço: o do "por R$ X" (o primeiro R$ pode ser o "de")
+      const pm = /\bpor\s*:?\s*R\$\s*\d/i.exec(text);
+      const pi = pm ? pm.index + pm[0].indexOf('R$') : text.search(/R\$\s*\d/);
+      const free = /gr[aá]tis|\bfree\b/i.test(text);
+      if (link && (pi >= 0 || free)) {
+        const raw = pi >= 0 ? /R\$\s*([\d.]+(?:,\d{2})?)/.exec(text.slice(pi))[1] : null;
+        const om = /\b(?:de|era)\s*:?\s*R\$\s*([\d.]+(?:,\d{2})?)\s*(?:por|→|->)/i.exec(text);
+        const cm = COUPON_RE.exec(text);
+        addStreaming({
+          id: `tg-${meta.channel}-${meta.postId}`,
+          service,
+          title: head || service,
+          price: raw ? brl(raw.includes(',') ? raw : `${raw},00`) : 0,
+          oldPrice: om ? brl(om[1].includes(',') ? om[1] : `${om[1]},00`) : null,
+          period: streamingPeriod(text, pi),
+          duration: streamingDuration(text),
+          coupon: cm && !NOT_CODE.test(cm[1]) ? cm[1] : null,
+          url: link,
+          image: meta.image,
+          postedAt: meta.postedAt,
+          via: `@${meta.channel}`,
+        });
+      }
+      return;
+    }
   }
 
   // Post de produto. Formatos aceitos:
@@ -826,8 +908,8 @@ async function ntfy(topic, { title, body, prio = 3, tags, click, image }) {
 }
 
 // Push para o celular (app ntfy). Tópicos: <base> e <base>-<categoria> para 50%+,
-// <base>-radar para posts de cupom em hardware, <base>-cupons para cupons de loja.
-async function notify(newDeals, newRadar, newCoupons, topic = NTFY_TOPIC) {
+// <base>-radar para posts de cupom em hardware, <base>-cupons para cupons de loja, <base>-streaming para assinaturas.
+async function notify(newDeals, newRadar, newCoupons, topic = NTFY_TOPIC, newStreaming = []) {
   if (!topic) return;
   const best = newDeals.filter((d) => d.discount >= NTFY_MIN).sort((a, b) => b.discount - a.discount).slice(0, 15);
   for (const d of best) {
@@ -854,7 +936,16 @@ async function notify(newDeals, newRadar, newCoupons, topic = NTFY_TOPIC) {
   for (const c of newCoupons.slice(0, 10)) {
     await ntfy(`${topic}-cupons`, { title: `Cupom ${STORES[c.store]}: ${c.code}`, body: c.title || c.discount || '', tags: `ticket,${c.store}`, click: c.url });
   }
-  const n = best.length + Math.min(15, newRadar.length) + Math.min(10, newCoupons.length);
+  for (const x of newStreaming.slice(0, 10)) {
+    const per = (x.period === 'mês' ? '/mês' : x.period === 'ano' ? '/ano' : x.period ? ` por ${x.period}` : '') + (x.duration ? ` por ${x.duration}` : '');
+    await ntfy(`${topic}-streaming`, {
+      title: `${x.service}: ${x.price > 0 ? `R$ ${money(x.price)}${per}` : `grátis${x.duration ? ` por ${x.duration}` : ''}`}`,
+      body: `${x.title}${x.coupon ? ` • cupom ${x.coupon}` : ''}${x.via ? ` • ${x.via}` : ''}`,
+      tags: 'tv,streaming',
+      click: x.url,
+    });
+  }
+  const n = best.length + Math.min(15, newRadar.length) + Math.min(10, newCoupons.length) + Math.min(10, newStreaming.length);
   if (n) log(`ntfy: ${n} notificações enviadas`);
 }
 
@@ -1056,11 +1147,27 @@ function build(prev, results, now, { hist, ext } = {}) {
     .filter((c) => Date.parse(c.postedAt || c.firstSeen || now) >= couponCut)
     .sort((a, b) => (b.postedAt || b.firstSeen).localeCompare(a.postedAt || a.firstSeen));
 
+  // streaming: os desta rodada + os anteriores ainda dentro da janela
+  const streamCut = nowMs - STREAMING_HOURS * 3600e3;
+  const prevStreaming = new Map((prev.streaming || []).map((s) => [s.id, s]));
+  const mergedS = new Map(prevStreaming);
+  for (const [k, s] of STREAMING) mergedS.set(k, { ...s, firstSeen: prevStreaming.get(k)?.firstSeen || now });
+  // a mesma promoção postada em vários canais: fica a primeira
+  const streamKey = (s) => `${s.service}|${Math.round(s.price * 100)}|${strip(s.title).replace(/[^a-z0-9 ]/g, '').slice(0, 40)}`;
+  const streamUniq = new Map();
+  for (const s of [...mergedS.values()]
+    .filter((s) => !EXPIRED_IDS.has(s.id) && !(s.coupon && EXPIRED_CODES.has(s.coupon.toUpperCase())))
+    .filter((s) => Date.parse(s.postedAt || s.firstSeen || now) >= streamCut)
+    .sort((a, b) => (a.postedAt || a.firstSeen).localeCompare(b.postedAt || b.firstSeen)))
+    if (!streamUniq.has(streamKey(s))) streamUniq.set(streamKey(s), s);
+  const streaming = [...streamUniq.values()].sort((a, b) => (b.postedAt || b.firstSeen).localeCompare(a.postedAt || a.firstSeen));
+
   const status = Object.fromEntries(Object.entries(results).map(([k, r]) => [k, { ok: r.ok, count: r.deals.length }]));
   if (hist) status.historico = { ok: true, count: removedInflated };
   return {
     prevById,
     prevCoupons,
+    prevStreaming,
     payload: {
       updatedAt: now,
       minDiscount: MIN_DISCOUNT,
@@ -1074,6 +1181,7 @@ function build(prev, results, now, { hist, ext } = {}) {
       deals,
       radar,
       coupons,
+      streaming,
     },
   };
 }
@@ -1163,16 +1271,17 @@ async function main() {
   } catch (e) {
     log('histórico não foi gravado', e.message); // a coleta segue mesmo assim
   }
-  const { payload, prevById, prevCoupons } = build(prev, results, now, hx());
+  const { payload, prevById, prevCoupons, prevStreaming } = build(prev, results, now, hx());
   const { deals, radar, coupons } = payload;
   const newDeals = deals.filter((d) => !prevById.has(d.id));
   const newRadar = radar.filter((d) => !prevById.has(d.id));
   const newCoupons = prev.updatedAt ? coupons.filter((c) => !prevCoupons.has(c.id)) : [];
-  await notify(newDeals, prev.updatedAt ? newRadar : [], newCoupons);
+  const newStreaming = prev.updatedAt ? payload.streaming.filter((x) => !prevStreaming.has(x.id)) : [];
+  await notify(newDeals, prev.updatedAt ? newRadar : [], newCoupons, NTFY_TOPIC, newStreaming);
   if (st) await saveJson(STATE_FILE, captureState(await loadState(STATE_FILE), MEM(), now, KEEP_HOURS));
   await save(payload);
   log(
-    `total: ${deals.length} ofertas 50%+ (${newDeals.length} novas), ${radar.length} no radar, ${coupons.length} cupons` +
+    `total: ${deals.length} ofertas 50%+ (${newDeals.length} novas), ${radar.length} no radar, ${coupons.length} cupons, ${payload.streaming.length} streamings` +
       ` · expirados nesta rodada: ${EXPIRED_IDS.size} ofertas, ${EXPIRED_CODES.size} códigos` +
       (HIST ? ` · ${payload.removedInflated} removidas por preço inflado` : '')
   );
@@ -1180,7 +1289,7 @@ async function main() {
 
 export {
   siblingUrl, makeDeal, parseTelegramPost, parseTmePage, tgText, build, save, notify, get, browserHtml, log, sleep, dedupe,
-  EXPIRED_IDS, EXPIRED_CODES, COUPONS, REFS, TG_CHANNELS, MIN_DISCOUNT, KEEP_HOURS,
+  EXPIRED_IDS, EXPIRED_CODES, COUPONS, STREAMING, REFS, TG_CHANNELS, MIN_DISCOUNT, KEEP_HOURS,
 };
 
 // só coleta quando executado direto (node scraper/scrape.mjs); importado pelo servidor ou pelos testes, não

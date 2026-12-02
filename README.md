@@ -5,9 +5,11 @@
 
 Ofertas de **informática com 50% de desconto ou mais**, cupons incluídos, nas principais lojas do Brasil. Só aparecem **produtos novos** de **marcas boas**.
 
-**CPU · GPU · Monitores · Notebooks · SSD · RAM · Placas-mãe · Fontes · Gabinetes · Coolers · Videogames · Controles · Teclados · Mouses · Fones**
+**CPU · GPU · Monitores · TVs · Notebooks · SSD · RAM · Placas-mãe · Fontes · Gabinetes · Coolers · Videogames · Controles · Teclados · Mouses · Fones** — e promoções de **streaming** (Netflix, Disney+, Max, Prime Video, Spotify…).
 
 Placa-mãe mostra quantos slots PCIe x16 tem (dá pra usar mais de uma placa de vídeo?), de que geração (PCIe 3.0/4.0/5.0) e quantos slots M.2 NVMe — lidos da ficha técnica do KaBuM, inclusive para ofertas de outras lojas. Processador e placa de vídeo também mostram a geração PCIe (e as linhas, quando a placa não é x16).
+
+TVs: só LG, Samsung, Sony e TCL. Cada uma mostra (e filtra por) tamanho, resolução (HD, Full HD, 4K, 8K), taxa de atualização em Hz, tipo de tela (OLED, QD-OLED, Neo QLED, QNED, QLED, Mini LED, NanoCell, LED) e sistema (Google TV, Tizen, webOS…), quando o título traz essas informações.
 
 ## Branches
 
@@ -68,13 +70,14 @@ No seu PC a Pichau e a Terabyte funcionam: o Cloudflare libera o Chrome headless
 
 Testes: `npm test`.
 
-## Três visões
+## Quatro visões
 
 | Visão | O que é |
 |---|---|
 | **50%+ OFF** | Desconto comprovado: preço "de" anunciado pela loja (ou preço regular do mesmo modelo no KaBuM) contra o preço atual. |
 | **Radar de cupons** | Posts de cupom em hardware (Telegram e Promobit) que não trazem o preço "de". Não dá para garantir os 50%, mas normalmente são os melhores preços do momento. |
 | **Cupons de loja** | Cupons gerais, como "R$ 250 OFF acima de R$ 999" no Mercado Livre, Amazon, Shopee, Magalu, AliExpress e KaBuM. |
+| **Streamings** | Promoções de assinatura (Netflix, Disney+, Max, Prime Video, Globoplay, Paramount+, Spotify, YouTube Premium…) postadas no Telegram e no Promobit nos últimos 7 dias (`STREAMING_HOURS`). Mostra o preço por mês ou por ano, o preço "de" e o desconto quando o post informa, e por quanto tempo vale ("por 12 meses"). Planos de internet ou de celular "com Netflix incluso" ficam de fora. |
 
 ## Fontes
 
@@ -96,7 +99,7 @@ Filtros aplicados em todas as fontes: só produtos novos (descarta usado, recond
 ## Alertas
 
 - **No navegador**: botão *Alertas*. Você escolhe a faixa de desconto, as categorias, o preço máximo e se quer aviso também do radar e de cupons de loja. Na versão local, os alertas chegam assim que cada coleta termina.
-- **No celular**: app **ntfy** (Android/iOS). Assine os tópicos que aparecem no painel de alertas. A coleta local e a diária do GitHub mandam push para eles.
+- **No celular**: app **ntfy** (Android/iOS). Assine os tópicos que aparecem no painel de alertas (inclusive `<tópico>-tv` e `<tópico>-streaming`). A coleta local e a diária do GitHub mandam push para eles.
 
 ## Limitações
 

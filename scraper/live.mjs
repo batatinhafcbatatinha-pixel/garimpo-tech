@@ -8,7 +8,7 @@
 import { join } from 'node:path';
 import {
   parseTelegramPost, parseTmePage, build, notify, get, sleep,
-  EXPIRED_IDS, EXPIRED_CODES, COUPONS, REFS, KEEP_HOURS,
+  EXPIRED_IDS, EXPIRED_CODES, COUPONS, STREAMING, REFS, KEEP_HOURS,
 } from './scrape.mjs';
 import { loadJson, saveJson } from './history.mjs';
 import { loadState, applyState, captureState } from './state.mjs';
@@ -61,17 +61,19 @@ export function createLive({
     const t = now().toISOString();
     const prev = await loadJson(DATA, { deals: [] });
     const [hist, ext] = [await loadJson(HIST, null), await loadJson(EXT, {})];
-    const { payload, prevById, prevCoupons } = build(prev, { live: { ok: true, deals } }, t, hist ? { hist, ext } : {});
+    const { payload, prevById, prevCoupons, prevStreaming } = build(prev, { live: { ok: true, deals } }, t, hist ? { hist, ext } : {});
     payload.sources = { ...(prev.sources || {}), ...payload.sources };
     delete payload.partial;
     await saveJson(DATA, payload);
     await saveJson(STATE, captureState(await loadState(STATE), MEM, t, KEEP_HOURS));
     COUPONS.clear(); // já estão no deals.json; o próximo build parte dele
+    STREAMING.clear();
     if (!quiet) {
       const newDeals = payload.deals.filter((d) => !prevById.has(d.id));
       const newRadar = payload.radar.filter((d) => !prevById.has(d.id));
       const newCoupons = payload.coupons.filter((c) => !prevCoupons.has(c.id));
-      await notify(newDeals, newRadar, newCoupons, getTopic());
+      const newStreaming = payload.streaming.filter((x) => !prevStreaming.has(x.id));
+      await notify(newDeals, newRadar, newCoupons, getTopic(), newStreaming);
     }
   }
 
@@ -87,9 +89,10 @@ export function createLive({
       const expiredIds = [...EXPIRED_IDS].filter((x) => !beforeIds.has(x));
       const expiredCodes = [...EXPIRED_CODES].filter((x) => !beforeCodes.has(x));
       const coupons = [...COUPONS.values()];
-      if (!deals.length && !expiredIds.length && !expiredCodes.length && !coupons.length) return;
+      const streaming = [...STREAMING.values()];
+      if (!deals.length && !expiredIds.length && !expiredCodes.length && !coupons.length && !streaming.length) return;
       await apply(deals);
-      journal.push({ at: now().toISOString(), deals, expiredIds, expiredCodes, coupons });
+      journal.push({ at: now().toISOString(), deals, expiredIds, expiredCodes, coupons, streaming });
       st.lastPostAt = now().toISOString();
       log(`live: ${deals.length} ofertas, ${coupons.length} cupons, ${expiredIds.length + expiredCodes.length} esgotados`);
       onDeals(); // a página recarrega os dados
@@ -109,6 +112,7 @@ export function createLive({
       }
       if (!journal.length) return;
       for (const j of journal) for (const c of j.coupons) COUPONS.set(c.id, c);
+      for (const j of journal) for (const x of j.streaming || []) STREAMING.set(x.id, x);
       await apply(journal.flatMap((j) => j.deals), { quiet: true });
       onChange();
     });

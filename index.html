@@ -80,6 +80,7 @@
     <button role="tab" data-view="deals" aria-selected="true"><b>50%+ OFF</b><span>desconto comprovado</span><small id="vDeals">0</small></button>
     <button role="tab" data-view="radar" aria-selected="false"><b>Radar de cupons</b><span>posts do Telegram e Promobit</span><small id="vRadar">0</small></button>
     <button role="tab" data-view="coupons" aria-selected="false"><b>Cupons de loja</b><span>ML, Amazon, Shopee, Magalu…</span><small id="vCoupons">0</small></button>
+    <button role="tab" data-view="streaming" aria-selected="false"><b>Streamings</b><span>Netflix, Disney+, Max, Spotify…</span><small id="vStreaming">0</small></button>
   </div>
 
   <nav class="cats wrap" id="cats" aria-label="Categorias"></nav>
@@ -115,7 +116,7 @@
       <div id="specFacets"></div>
 
       <section class="fgroup">
-        <h3>Lojas</h3>
+        <h3 id="storeTitle">Lojas</h3>
         <div class="chips" id="storeChips"></div>
       </section>
       <section class="fgroup">
@@ -189,6 +190,7 @@
         <h3>Também me avise de</h3>
         <label class="switch"><input type="checkbox" id="nRadar" /><span></span> Radar de cupons <small class="muted">(posts sem % comprovado)</small></label>
         <label class="switch" style="margin-top:10px"><input type="checkbox" id="nCoupons" /><span></span> Cupons de loja novos</label>
+        <label class="switch" style="margin-top:10px"><input type="checkbox" id="nStreaming" /><span></span> Promoções de streaming</label>
       </section>
 
       <section class="fgroup">
@@ -303,6 +305,26 @@
       <div class="ticket__foot">
         <button class="coupon" type="button"><span>CUPOM</span><b></b><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg></button>
         <a class="ticket__go" target="_blank" rel="noopener" hidden>abrir ↗</a>
+      </div>
+      <p class="ticket__via"></p>
+    </article>
+  </template>
+
+  <template id="streamTpl">
+    <article class="ticket stream">
+      <div class="ticket__top">
+        <span class="service"></span>
+        <time></time>
+      </div>
+      <h3 class="ticket__title stream__title"><a target="_blank" rel="noopener sponsored"></a></h3>
+      <div class="stream__price">
+        <strong class="now"></strong>
+        <s class="old" hidden></s>
+        <span class="badge" hidden></span>
+      </div>
+      <div class="ticket__foot">
+        <button class="coupon" type="button" hidden><span>CUPOM</span><b></b><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg></button>
+        <a class="ticket__go" target="_blank" rel="noopener sponsored">Ver promoção ↗</a>
       </div>
       <p class="ticket__via"></p>
     </article>

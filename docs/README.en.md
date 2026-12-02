@@ -4,9 +4,11 @@
 
 Computer hardware deals with **50% off or more**, coupons included, at the main stores in Brazil. Only **new products** from **good brands** appear.
 
-**CPU · GPU · Monitors · Laptops · SSD · RAM · Motherboards · Power supplies · Cases · Coolers · Video games · Controllers · Keyboards · Mice · Headsets**
+**CPU · GPU · Monitors · TVs · Laptops · SSD · RAM · Motherboards · Power supplies · Cases · Coolers · Video games · Controllers · Keyboards · Mice · Headsets** — plus **streaming** subscription deals (Netflix, Disney+, Max, Prime Video, Spotify…).
 
 Motherboards show how many PCIe x16 slots they have (can you use more than one graphics card?), which generation (PCIe 3.0/4.0/5.0) and how many M.2 NVMe slots, read from the KaBuM spec sheet, including for deals from other stores. Processors and graphics cards also show the PCIe generation (and the lanes, when the card is not x16).
+
+TVs: LG, Samsung, Sony and TCL only. Each one shows (and filters by) size, resolution (HD, Full HD, 4K, 8K), refresh rate in Hz, panel type (OLED, QD-OLED, Neo QLED, QNED, QLED, Mini LED, NanoCell, LED) and operating system (Google TV, Tizen, webOS…), when the title includes them.
 
 ## Branches
 
@@ -67,13 +69,14 @@ On your PC, Pichau and Terabyte work: Cloudflare lets headless Chrome through fr
 
 Tests: `npm test`.
 
-## Three views
+## Four views
 
 | View | What it is |
 |---|---|
 | **50%+ OFF** | Proven discount: the "from" price advertised by the store (or the regular price of the same model on KaBuM) against the current price. |
 | **Radar de cupons** (Coupon radar) | Coupon posts for hardware (Telegram and Promobit) that do not include the "from" price. 50% cannot be guaranteed, but they are usually the best prices of the moment. |
 | **Cupons de loja** (Store coupons) | General coupons, such as "R$ 250 OFF over R$ 999" at Mercado Livre, Amazon, Shopee, Magalu, AliExpress and KaBuM. |
+| **Streamings** | Subscription deals (Netflix, Disney+, Max, Prime Video, Globoplay, Paramount+, Spotify, YouTube Premium…) posted on Telegram and Promobit in the last 7 days (`STREAMING_HOURS`). Shows the price per month or per year, the "from" price and discount when the post gives them, and how long the price lasts ("for 12 months"). Internet or mobile plans "with Netflix included" are left out. |
 
 ## Sources
 
@@ -95,7 +98,7 @@ Filters applied to all sources: only new products (discards used, refurbished an
 ## Alerts
 
 - **In the browser**: *Alertas* button. You choose the discount range, the categories, the maximum price and whether you also want notices from the radar and store coupons. In the local version, alerts arrive as soon as each scrape finishes.
-- **On your phone**: **ntfy** app (Android/iOS). Subscribe to the topics shown in the alerts panel. The local scrape and the daily GitHub one push to them.
+- **On your phone**: **ntfy** app (Android/iOS). Subscribe to the topics shown in the alerts panel (including `<topic>-tv` and `<topic>-streaming`). The local scrape and the daily GitHub one push to them.
 
 ## Limitations
 

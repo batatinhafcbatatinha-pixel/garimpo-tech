@@ -168,7 +168,7 @@ kbd { font: 500 11px/1 var(--f-mono); color: var(--muted); border: 1px solid var
 :root[data-theme='light'] #stBest { color: #5c7a00; }
 
 /* ============ Views (50%+ / radar / cupons) ============ */
-.views { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.views { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
 .views button {
   position: relative; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: 12px; align-items: center;
   text-align: left; padding: 13px 16px; border-radius: 14px; cursor: pointer;
@@ -351,6 +351,17 @@ input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border-radius
 .ticket__go { font-weight: 600; font-size: 13px; color: var(--text-2); padding: 0 6px; white-space: nowrap; }
 .ticket__go:hover { color: var(--text); }
 .ticket__via { margin: 0; font: 500 11px/1 var(--f-mono); color: var(--muted); }
+
+/* ============ Streaming (promoção de assinatura) ============ */
+.service { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 12.5px; color: var(--text); }
+.service::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--c, var(--accent)); }
+.stream__title { font-size: 16px; line-height: 1.3; }
+.stream__title a { color: inherit; text-decoration: none; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.stream__title a:hover { text-decoration: underline; }
+.stream__price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.stream__price .now { font: 700 22px/1 var(--f-display); letter-spacing: -0.02em; }
+.stream__price .now small { font-size: 13px; font-weight: 600; color: var(--text-2); margin-left: 2px; }
+.stream__price .badge { position: static; }
 
 .skeleton { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); height: 420px; position: relative; overflow: hidden; }
 .skeleton::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,0.04) 50%, transparent 70%); animation: shimmer 1.3s infinite; }
