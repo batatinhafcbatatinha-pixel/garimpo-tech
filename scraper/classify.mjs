@@ -23,7 +23,7 @@ const BLOCKED = [
   'shuoshi', 'superframe', 'clanm', 'mllse', 'bestoss', 'aitek', 'redragon', 'hoopson',
   'tectoy', 'philco', 'britania', 'mondial', 'ultra pc', 'ultrapc', 'gamemax', 'k-mex', 'kmex', 'exbom',
   'leadership', 'lehmox', 'c3tech', 'c3 tech', 'pctop', 'ciccy',
-  'tgt', 'tagb', 'nhh', 'aigo', 'colorfire', 'hikvision', 'hiksemi', 'ramaxel', 'tcl semp',
+  'tgt', 'tagb', 'nhh', 'aigo', 'colorfire', 'hikvision', 'hiksemi', 'ramaxel', 'tcl semp', 'semp',
 ];
 
 // Marcas boas por categoria. Chave = nome exibido; valor = regex no título normalizado.
@@ -122,6 +122,9 @@ const BRAND = {
   pccooler: B('PCCooler', /\bpc ?cooler\b/),
   idcooling: B('ID-Cooling', /\bid-? ?cooling\b/),
   zowie: B('BenQ Zowie', /\bzowie\b/),
+  // TV
+  sonytv: B('Sony', /\b(sony|bravia)\b/),
+  tcl: B('TCL', /\btcl\b/),
 };
 
 const CAT_BRANDS = {
@@ -140,6 +143,7 @@ const CAT_BRANDS = {
   cooler: ['deepcool', 'coolermaster', 'noctua', 'corsair', 'nzxt', 'lianli', 'bequiet', 'thermalright', 'arctic', 'msi', 'rog', 'gigabyte', 'thermaltake', 'montech', 'pccooler', 'idcooling', 'xpg'],
   gabinete: ['nzxt', 'lianli', 'corsair', 'coolermaster', 'deepcool', 'montech', 'fractal', 'bequiet', 'phanteks', 'thermaltake', 'hyte', 'rog', 'msi', 'xpg', 'gigabyte'],
   fonte: ['corsair', 'xpg', 'msi', 'coolermaster', 'deepcool', 'bequiet', 'seasonic', 'evga', 'rog', 'gigabyte', 'thermaltake', 'superflower', 'montech', 'lianli', 'asrock', 'nzxt', 'fsp'],
+  tv: ['samsung', 'lg', 'sonytv', 'tcl'],
 };
 
 const blockedRe = new RegExp(`\\b(${BLOCKED.map((b) => b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})\\b`);
@@ -197,6 +201,8 @@ export function detectCategory(title, menuHint = '') {
   if (/^(water ?cooler|air ?cooler|cooler|watercooler|ventoinhas?|fans?|kit (com )?(\d+ )?(fans?|ventoinhas?)|refrigeracao liquida)\b/.test(t0) && !/\b(notebook|laptop|celular|smartphone|console|ps[45]|xbox|geladeira|bebida|termico para|garrafa)\b/.test(t)) return 'cooler';
   if (/^gabinete\b/.test(t0) && !/\b(hd|ssd|externo|case para hd|nas)\b/.test(t)) return 'gabinete';
   if (/^fonte\b/.test(t0) && /\b(atx|sfx|\d{3,4} ?w|80 ?plus|pfc|modular)\b/.test(t) && !/\b(notebook|laptop|carregador|celular|bancada|ajustavel|chaveada|led|cftv|camera|roteador)\b/.test(t)) return 'fonte';
+  // TV: "Smart TV LG 55\" 4K UHD", "Televisor Sony Bravia 65 ...", "TCL 65C755 QD-Mini LED Google TV"
+  if (isTv(t, t0)) return 'tv';
   if (bad.test(t) && !/\bmonitor\b/.test(t)) return null;
   if (/\bmonitor\b/.test(t) && !/\b(pressao|cardiaco|bebe|baba|glicose|braco|suporte)\b/.test(t)) return 'monitor';
   if (/placa[ -]?(de )?video|\bgeforce\b|\b(rtx|gtx) ?\d{3,4}\b|\bradeon\b|\brx ?\d{4}\b|\barc [ab]\d{3}\b/.test(t) || /placa de video/.test(m)) return 'gpu';
@@ -204,6 +210,79 @@ export function detectCategory(title, menuHint = '') {
   if (/\bssd\b|\bnvme\b|\bm\.2\b.*\b(gb|tb)\b/.test(t)) return 'ssd';
   if (/\bprocessador\b|\bryzen [3579] ?\d{4}|\bcore (i[3579]|ultra [579])[ -]?\d{3,5}/.test(t) || /\bprocessador/.test(m)) return 'cpu';
   if (/\b(memoria|memoria ram)\b.*\bddr[345]\b|\bddr[45]\b.*\b\d+ ?gb\b|\b\d+ ?gb\b.*\bddr[45]\b/.test(t) || /memoria ram/.test(m)) return 'ram';
+  return null;
+}
+
+const TV_WORD = /\b(smart ?tvs?|televisor(es)?|televisao|bravia|tv (led|qled|oled|qned|uhd|4k|8k|full hd|neo qled|mini ?led|nanocell|crystal)|(tvs?|televisor) \d{2,3}\b)/;
+const TV_NOT = /\b(suporte|controle remoto|tv ?box|stick|antena|cabo|capa|rack|painel|conversor|chromecast|fire tv|receptor|adaptador|pelicula|soundbar|projetor|home theater|mesa|estante|bracket|monitor|para (smart )?tvs?|lampada|carregador|protetor|limpa|kit limpeza|celular|smartphone|tablet|notebook)\b/;
+function isTv(t, t0) {
+  if (!TV_WORD.test(t) || TV_NOT.test(t)) return false;
+  // a 1ª palavra precisa ser da TV (não "Suporte ...", "Cabo ..."): TV, Smart TV, Televisor ou a marca
+  return /^(smart ?tv|tv|televisor|televisao|samsung|lg|sony|tcl|bravia)\b/.test(t0);
+}
+
+// ---------- Streaming ----------
+// Promoção de assinatura (Netflix, Disney+, Max...). Devolve o serviço, ou null quando o texto não é
+// de streaming (ou é de um produto físico: CD, Blu-ray, Fire TV Stick...).
+const STREAMING = [
+  ['Netflix', /\bnetflix\b/],
+  ['Disney+', /\bdisney ?(\+|plus)/],
+  ['Max', /\bhbo max\b|\b(plano|assinatura( do)?) max\b|\bmax (basico|standard|platinum|com anuncios|anual|mensal)\b/],
+  ['Prime Video', /\bprime video\b|\bamazon prime\b(?! day)/],
+  ['Globoplay', /\bgloboplay\b/],
+  ['Paramount+', /\bparamount ?(\+|plus)/],
+  ['Apple TV+', /\bapple tv ?(\+|plus)/],
+  ['Apple Music', /\bapple music\b/],
+  ['Crunchyroll', /\bcrunchyroll\b/],
+  ['Spotify', /\bspotify\b/],
+  ['YouTube Premium', /\byoutube (premium|music)\b/],
+  ['Deezer', /\bdeezer\b/],
+  ['Amazon Music', /\bamazon music\b/],
+  ['Tidal', /\btidal\b/],
+  ['Mubi', /\bmubi\b/],
+  ['Telecine', /\btelecine\b/],
+  ['Premiere', /\bpremiere (fc|play)?\b.*\b(assinatura|plano|mes)\b/],
+  ['DAZN', /\bdazn\b/],
+  ['Discovery+', /\bdiscovery ?(\+|plus)/],
+  ['UOL Play', /\buol play\b/],
+];
+const SUB_WORDS = /\b(assinatura|assine|assinar|planos?|mensal|anual|mes|meses|ano|gift ?card|cartao( de)? presente|vale[- ]presente|trial|gratis|teste|padrao|basico)\b|(\d|\/) ?mes\b/;
+const PHYSICAL = /\b(cd|dvd|blu-?ray|vinil|vinis|lp|box|funko|camiseta|caneca|livro|hq|colecao|collection|steelbook|boneco|pelucia|soundtrack|stick|chromecast|fire tv|smart tv|controle|echo|kindle|alexa|caixa de som|fone|headset)\b/;
+// plano de internet ou de celular "com Netflix incluso" não é promoção do streaming
+// ("ao vivo" e "claro" sozinhos são palavras comuns: só contam junto do nome do plano)
+const TELECOM = /\b(fibra|banda larga|internet|\d+ ?mega|\d+ ?gb\b|pos-?pago|pre-?pago|plano controle|chip|operadora|(claro|vivo|tim) (pos|pre|controle|fibra|flex|easy|total|black|net)|oi fibra|giga\+?)\b/;
+export function detectStreaming(text) {
+  const t = strip(text);
+  if (!SUB_WORDS.test(t) || PHYSICAL.test(t) || TELECOM.test(t)) return null;
+  for (const [name, re] of STREAMING) if (re.test(t)) return name;
+  return null;
+}
+// Período da cobrança, pelo que vem logo depois do preço ("R$ 19,90/mês") ou pelo plano ("Anual").
+export function streamingPeriod(text, priceIdx = -1) {
+  const t = strip(text);
+  if (priceIdx >= 0) {
+    const after = strip(text.slice(priceIdx, priceIdx + 30)).replace(/^r\$\s*[\d.,]+/, '');
+    if (/^\s*\/?\s*(por |ao |no )?mes\b/.test(after)) return 'mês';
+    if (/^\s*\/?\s*(por |ao |no )?ano\b/.test(after)) return 'ano';
+  }
+  // "R$ 33,99/mês" ou "R$ 33,99mês": o preço é por mês, mesmo num plano anual
+  if (/(\d|\/) ?mes\b|\b(por|ao) mes\b/.test(t)) return 'mês';
+  // "50% OFF por 12 meses: de R$ 29,90 por R$ 14,90": o preço é por mês, durante a promoção
+  if (streamingDuration(text) && !/\bgratis\b/.test(t)) return 'mês';
+  if (/\banual\b|\/ ?ano\b|\b(por|ao) ano\b|\b12 meses\b/.test(t)) return 'ano';
+  const m = /\b(\d{1,2}) meses\b/.exec(t);
+  if (m) return `${m[1]} meses`;
+  if (/\bmensal\b/.test(t)) return 'mês';
+  return null;
+}
+// Por quanto tempo vale o preço da promoção: "por 12 meses", "nos 3 primeiros meses", "3 meses grátis".
+export function streamingDuration(text) {
+  const t = strip(text);
+  const m =
+    /\b(?:por|durante|nos?|pelos?)\s+(?:os\s+)?(\d{1,2})\s+(?:primeiros\s+)?meses\b/.exec(t) ||
+    /\b(\d{1,2})\s+meses\s+(?:de\s+\w+\s+)?gratis\b/.exec(t);
+  if (m) return `${+m[1]} ${+m[1] === 1 ? 'mês' : 'meses'}`;
+  if (/\b(?:por|durante)\s+(?:1|um)\s+ano\b/.test(t)) return '12 meses';
   return null;
 }
 
@@ -252,6 +331,40 @@ function inches(t) {
 function hz(t) {
   const all = [...t.matchAll(/(\d{2,3})\s?hz\b/g)].map((m) => +m[1]).filter((v) => v >= 50 && v <= 600);
   return all.length ? Math.max(...all) : null;
+}
+// TV: "55\"", "55 polegadas" ou o número solto logo no nome ("Smart TV LG 55 4K")
+function tvInches(t) {
+  const m = inches(t);
+  if (m && m >= 24 && m <= 115) return m;
+  const n = /(?:^|[\s,(])(2[4-9]|[3-9]\d|1[01]\d)(?=["']|\s?pol|\s|,|$)(?!\s?(hz|gb|w|mm|cm|%|x\b|meses|dias))/.exec(t);
+  return n ? +n[1] : null;
+}
+function tvResolution(t) {
+  if (/\b(8k|7680)\b/.test(t)) return '8K';
+  if (/\b(4k|uhd|3840|2160p?)\b/.test(t)) return '4K UHD';
+  if (/\b(full ?hd|fhd|1080p?)\b/.test(t)) return 'Full HD';
+  if (/\b(hd|720p?|1366)\b/.test(t)) return 'HD';
+  return null;
+}
+function tvPanel(t) {
+  if (/\bqd-?oled\b/.test(t)) return 'QD-OLED';
+  if (/\boled\b/.test(t)) return 'OLED';
+  if (/\bneo ?qled\b/.test(t)) return 'Neo QLED (Mini LED)';
+  if (/\bqned\b/.test(t)) return 'QNED';
+  if (/\b(qd-?)?mini ?led\b/.test(t)) return 'Mini LED';
+  if (/\bqled\b/.test(t)) return 'QLED';
+  if (/\bnano ?cell\b/.test(t)) return 'NanoCell';
+  if (/\b(led|crystal uhd|lcd)\b/.test(t)) return 'LED';
+  return null;
+}
+function tvSystem(t) {
+  if (/\bgoogle tv\b/.test(t)) return 'Google TV';
+  if (/\bandroid tv\b/.test(t)) return 'Android TV';
+  if (/\btizen\b/.test(t)) return 'Tizen';
+  if (/\bweb ?os\b|\bthinq\b/.test(t)) return 'webOS';
+  if (/\broku\b/.test(t)) return 'Roku TV';
+  if (/\bfire tv\b/.test(t)) return 'Fire TV';
+  return null;
 }
 function cpuLine(t) {
   let m;
@@ -320,6 +433,14 @@ export function extractSpecs(category, title) {
       s.hz = hz(t);
       s.painel = panel(t);
       s.curvo = /\bcurvo\b|\bcurved\b/.test(t) ? 'Curvo' : 'Plano';
+      break;
+    }
+    case 'tv': {
+      s.polegadas = tvInches(t);
+      s.resolucao = tvResolution(t);
+      s.hz = hz(t);
+      s.painel = tvPanel(t);
+      s.sistema = tvSystem(t);
       break;
     }
     case 'ssd': {

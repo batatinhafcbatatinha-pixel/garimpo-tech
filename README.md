@@ -6,15 +6,18 @@ Esta é a branch **`site`**, a versão publicada em **https://batatinhafcbatatin
 - **Atualizar:** não há botão nem seletor de intervalo. O F5 sempre traz a última coleta.
 - **Versão local:** quem quiser escolher o intervalo da coleta e ver as ofertas na hora deve usar a branch `main`, rodando no próprio PC. Lá a Pichau e a Terabyte também funcionam por completo.
 
-Ofertas de **informática com 50% de desconto ou mais**, cupons incluídos: CPU, GPU, monitores, notebooks, SSD, RAM, placas-mãe, fontes, gabinetes, coolers, videogames, controles, teclados, mouses e fones. Só aparecem produtos novos de marcas boas. Placa-mãe mostra quantos slots PCIe x16 tem (dá pra usar mais de uma placa de vídeo?), de que geração (PCIe 3.0/4.0/5.0) e quantos slots M.2 NVMe; processador e placa de vídeo também mostram a geração PCIe. Há três visões:
+Ofertas de **informática com 50% de desconto ou mais**, cupons incluídos: CPU, GPU, monitores, TVs, notebooks, SSD, RAM, placas-mãe, fontes, gabinetes, coolers, videogames, controles, teclados, mouses e fones. Só aparecem produtos novos de marcas boas. Placa-mãe mostra quantos slots PCIe x16 tem (dá pra usar mais de uma placa de vídeo?), de que geração (PCIe 3.0/4.0/5.0) e quantos slots M.2 NVMe; processador e placa de vídeo também mostram a geração PCIe. Há quatro visões:
 
 - **50%+ OFF:** desconto comprovado.
 - **Radar de cupons:** posts de Telegram e Promobit sem preço "de".
 - **Cupons de loja:** cupons gerais das lojas.
+- **Streamings:** promoções de assinatura (Netflix, Disney+, Max, Prime Video, Spotify…) do Telegram e do Promobit nos últimos 7 dias, com preço por mês ou ano, duração, desconto e cupom. Planos de internet ou de celular "com Netflix incluso" ficam de fora.
 
 **Fontes:** KaBuM (API), Amazon, Pato Loco, Terabyte (em parte), Promobit e os canais públicos do Telegram @pcdofafapromo, @ofertasbenevides, @ofertasdecomputador, @EconoMister, @LinksBrazil, @gamerdasofertas e @linguicapromocoes. A Pichau bloqueia os servidores do GitHub. Mercado Livre, Shopee e Magalu chegam pelo Telegram e pelo Promobit.
 
 **Expirados:** a cada coleta são apagados os itens encerrados: ofertas que o Promobit deixou de aprovar, posts do Telegram marcados como "esgotado", cupons esgotados e ofertas relâmpago do KaBuM que passaram do horário.
+
+**TVs:** só LG, Samsung, Sony e TCL. Cada uma mostra (e filtra por) tamanho, resolução (HD, Full HD, 4K, 8K), taxa de atualização em Hz, tipo de tela (OLED, QD-OLED, Neo QLED, QNED, QLED, Mini LED, NanoCell, LED) e sistema (Google TV, Tizen, webOS…), quando o título traz essas informações.
 
 **Histórico de preços:** a cada coleta o Garimpo guarda o menor preço do dia de cada modelo, juntando todas as lojas. Da KaBuM entra todo produto lido, não só as ofertas. Ele fica publicado junto com o site (`data/history.json`, 90 dias). O desconto anunciado é conferido contra a mediana dos 30 dias antes de a oferta aparecer:
 

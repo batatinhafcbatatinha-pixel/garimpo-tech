@@ -42,6 +42,15 @@ const ICON = {
   cooler: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.5"/><path d="M12 10.5C12 7 13.5 5 16 5M13.5 12c3.5 0 5.5 1.5 5.5 4M12 13.5c0 3.5-1.5 5.5-4 5.5M10.5 12C7 12 5 10.5 5 8"/>',
   gabinete: '<rect x="6" y="2" width="12" height="20" rx="2"/><circle cx="12" cy="14" r="3"/><path d="M9 6h6"/>',
   fonte: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="8" cy="12" r="3"/><path d="M13 13l2-4v3h2l-2 4v-3z"/>',
+  tv: '<rect x="2" y="5" width="20" height="13" rx="2"/><path d="M7 21h10M9 18v3M15 18v3"/>',
+};
+
+// Serviços de streaming (cor da bolinha no card)
+const SERVICES = {
+  Netflix: '#e50914', 'Disney+': '#113ccf', Max: '#002be7', 'Prime Video': '#00a8e1', Globoplay: '#fb0234',
+  'Paramount+': '#0064ff', 'Apple TV+': '#a1a1aa', 'Apple Music': '#fa243c', Crunchyroll: '#f47521', Spotify: '#1db954',
+  'YouTube Premium': '#ff0033', Deezer: '#a238ff', 'Amazon Music': '#25d1da', Tidal: '#d4d4d8', Mubi: '#71717a',
+  Telecine: '#d4af37', Premiere: '#16a34a', DAZN: '#f8f8f8', 'Discovery+': '#2175d9', 'UOL Play': '#f5a400',
 };
 
 const CATS = [
@@ -49,6 +58,7 @@ const CATS = [
   { id: 'gpu', label: 'Placas de vídeo', short: 'GPU' },
   { id: 'cpu', label: 'Processadores', short: 'CPU' },
   { id: 'monitor', label: 'Monitores', short: 'Monitor' },
+  { id: 'tv', label: 'TVs', short: 'TV' },
   { id: 'notebook', label: 'Notebooks', short: 'Notebook' },
   { id: 'ssd', label: 'SSD', short: 'SSD' },
   { id: 'ram', label: 'Memória RAM', short: 'RAM' },
@@ -66,6 +76,8 @@ const catLabel = (id) => CATS.find((c) => c.id === id)?.label || id;
 
 const gb = (v) => (v >= 1000 ? `${+(v / 1024).toFixed(1)} TB` : `${v} GB`);
 const inchBucket = (v) => (v <= 24 ? 'até 24"' : v <= 27 ? '25–27"' : v <= 32 ? '28–32"' : '34" ou mais');
+const tvInch = (v) => (v <= 43 ? 'até 43"' : v <= 55 ? '50–55"' : v <= 65 ? '58–65"' : '70" ou mais');
+const tvHz = (v) => (v < 100 ? '60 Hz' : v < 144 ? '100–120 Hz' : '144 Hz+');
 const hzBucket = (v) => (v < 100 ? '60–75 Hz' : v < 144 ? '100–120 Hz' : v < 200 ? '144–180 Hz' : v < 300 ? '200–280 Hz' : '300 Hz+');
 const order = (list) => (a, b) => list.indexOf(a) - list.indexOf(b);
 // m2: número de slots (ficha técnica) ou 'Sim' (o título só diz que tem M.2/NVMe)
@@ -94,6 +106,13 @@ const FACETS = {
     ['hz', 'Taxa de atualização', hzBucket, order(['60–75 Hz', '100–120 Hz', '144–180 Hz', '200–280 Hz', '300 Hz+'])],
     ['painel', 'Tipo de tela'],
     ['curvo', 'Formato'],
+  ],
+  tv: [
+    ['polegadas', 'Tamanho', tvInch, order(['até 43"', '50–55"', '58–65"', '70" ou mais'])],
+    ['resolucao', 'Resolução', null, order(['HD', 'Full HD', '4K UHD', '8K'])],
+    ['hz', 'Taxa de atualização', tvHz, order(['60 Hz', '100–120 Hz', '144 Hz+'])],
+    ['painel', 'Tipo de tela'],
+    ['sistema', 'Sistema'],
   ],
   notebook: [
     ['ram', 'Memória RAM', gb, 'num'],
@@ -188,6 +207,7 @@ function specLine(d) {
     case 'gpu': push(s.chip); push(s.vram && `${s.vram} GB`); push(s.memoria); push(s.pcie); break;
     case 'cpu': push(s.linha); push(s.modelo); push(s.socket); push(s.pcie); break;
     case 'monitor': push(s.polegadas && `${s.polegadas}"`); push(s.resolucao); push(s.hz && `${s.hz} Hz`); push(s.painel); break;
+    case 'tv': push(s.polegadas && `${s.polegadas}"`); push(s.resolucao); push(s.hz && `${s.hz} Hz`); push(s.painel); push(s.sistema); break;
     case 'notebook': push(s.processador); push(s.ram && `${s.ram} GB RAM`); push(s.armazenamento && gb(s.armazenamento)); push(s.gpu); push(s.hz && `${s.hz} Hz`); break;
     case 'ssd': push(s.capacidade && gb(s.capacidade)); push(s.interface); push(s.geracao); break;
     case 'ram': push(s.capacidade && `${s.capacidade} GB`); push(s.tipo); push(s.frequencia && `${s.frequencia} MHz`); push(s.uso === 'Notebook' ? 'SODIMM' : null); break;
@@ -214,11 +234,12 @@ function specLine(d) {
 }
 
 // ------------------------------------------------------------------ estado
-const DEFAULT = { view: 'deals', cat: 'all', q: '', disc: 50, pmin: '', pmax: '', coupon: false, stores: [], brands: [], spec: {}, sort: 'disc' };
+const DEFAULT = { view: 'deals', cat: 'all', q: '', disc: 50, pmin: '', pmax: '', coupon: false, stores: [], brands: [], services: [], spec: {}, sort: 'disc' };
 let S = { ...DEFAULT, ...readHash() };
 let ALL = [];
 let RADAR = [];
 let COUPONS = [];
+let STREAMS = [];
 let META = {};
 const POOL = () => (S.view === 'radar' ? RADAR : ALL);
 const when = (d) => d.postedAt || d.firstSeen;
@@ -226,7 +247,8 @@ const when = (d) => d.postedAt || d.firstSeen;
 function readHash() {
   const p = new URLSearchParams(location.hash.slice(1));
   const o = {};
-  if (['radar', 'coupons'].includes(p.get('v'))) o.view = p.get('v');
+  if (['radar', 'coupons', 'streaming'].includes(p.get('v'))) o.view = p.get('v');
+  if (p.get('serv')) o.services = p.get('serv').split(',');
   if (p.get('cat')) o.cat = p.get('cat');
   if (p.get('q')) o.q = p.get('q');
   if (p.get('d')) o.disc = +p.get('d');
@@ -252,6 +274,7 @@ function writeHash() {
   if (S.coupon) p.set('cupom', '1');
   if (S.stores.length) p.set('lojas', S.stores.join(','));
   if (S.brands.length) p.set('marcas', S.brands.join(','));
+  if (S.services.length) p.set('serv', S.services.join(','));
   if (S.sort !== 'disc') p.set('sort', S.sort);
   for (const [k, v] of Object.entries(S.spec)) if (v.length) p.set(`s.${k}`, v.join('|'));
   const h = p.toString();
@@ -377,6 +400,63 @@ function card(d) {
   return el;
 }
 
+const PERIOD = { 'mês': '/mês', ano: '/ano' };
+// "R$ 14,90" + "/mês · por 12 meses"; grátis: "Grátis" + "por 3 meses"
+function streamPrice(x) {
+  if (!(x.price > 0)) return ['Grátis', x.duration ? ` por ${x.duration}` : x.period && !PERIOD[x.period] ? ` por ${x.period}` : ''];
+  const per = x.period ? PERIOD[x.period] || ` por ${x.period}` : '';
+  return [`R$ ${brl(x.price)}`, `${per}${x.duration ? ` · por ${x.duration}` : ''}`];
+}
+function streamCard(x) {
+  const el = $('#streamTpl').content.firstElementChild.cloneNode(true);
+  const sv = $('.service', el);
+  sv.textContent = x.service;
+  sv.style.setProperty('--c', SERVICES[x.service] || '#888');
+  const t = $('time', el);
+  t.dateTime = when(x) || '';
+  t.textContent = ago(when(x));
+  const a = $('.stream__title a', el);
+  a.href = x.url;
+  a.textContent = x.title;
+  a.title = x.title;
+  const [main, small] = streamPrice(x);
+  $('.now', el).append(main, Object.assign(document.createElement('small'), { textContent: small }));
+  if (x.oldPrice) {
+    const o = $('.old', el);
+    o.hidden = false;
+    o.textContent = `R$ ${brl(x.oldPrice)}`;
+  }
+  if (x.discount) {
+    const b = $('.badge', el);
+    b.hidden = false;
+    b.textContent = `-${x.discount}%`;
+    if (x.discount >= 70) b.classList.add('is-insane');
+    else if (x.discount >= 50) b.classList.add('is-hot');
+    else b.classList.add('is-low');
+  }
+  if (x.coupon) {
+    const c = $('.coupon', el);
+    c.hidden = false;
+    $('b', c).textContent = x.coupon;
+    c.title = 'Copiar cupom';
+    c.onclick = () => copy(x.coupon, c);
+  }
+  $('.ticket__go', el).href = x.url;
+  $('.ticket__via', el).textContent = x.via ? `via ${x.via}` : '';
+  return el;
+}
+function streamMatch(x, skipService) {
+  if (!skipService && S.services.length && !S.services.includes(x.service)) return false;
+  if (S.pmin && x.price < +S.pmin) return false;
+  if (S.pmax && x.price > +S.pmax) return false;
+  if (S.coupon && !x.coupon) return false;
+  if (S.q) {
+    const hay = norm(`${x.service} ${x.title} ${x.coupon || ''}`);
+    if (!norm(S.q).split(/\s+/).every((w) => hay.includes(w))) return false;
+  }
+  return true;
+}
+
 function ticket(c) {
   const el = $('#couponTpl').content.firstElementChild.cloneNode(true);
   const st = STORES[c.store] || { name: c.store, c: '#888' };
@@ -459,7 +539,7 @@ const countBy = (list, fn) => {
 };
 
 function renderCats() {
-  $('#cats').hidden = S.view === 'coupons';
+  $('#cats').hidden = S.view === 'coupons' || S.view === 'streaming';
   const pool = POOL().filter((d) => baseFilter(d, 'cat'));
   const counts = countBy(pool, (d) => d.category);
   const nav = $('#cats');
@@ -536,8 +616,33 @@ function renderFacetGroup(container, title, entries) {
 
 function renderFilters() {
   const isCoupons = S.view === 'coupons';
+  const isStream = S.view === 'streaming';
   $('#discGroup').hidden = S.view !== 'deals';
-  for (const id of ['#pmin', '#onlyCoupon', '#brandChips', '#specFacets']) $(id).closest('.fgroup, #specFacets').hidden = isCoupons;
+  for (const id of ['#pmin', '#onlyCoupon']) $(id).closest('.fgroup').hidden = isCoupons;
+  for (const id of ['#brandChips', '#specFacets']) $(id).closest('.fgroup, #specFacets').hidden = isCoupons || isStream;
+  $('#storeTitle').textContent = isStream ? 'Serviços' : 'Lojas';
+  if (isStream) {
+    // no lugar das lojas, os serviços (Netflix, Disney+...)
+    const sc = countBy(STREAMS.filter((x) => streamMatch(x, true)), (x) => x.service);
+    for (const v of S.services) if (!sc.has(v)) sc.set(v, 0);
+    $('#storeChips').replaceChildren(
+      ...[...sc.entries()]
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+        .map(([v, n]) => chip(v, S.services.includes(v), () => { S.services = toggle(S.services, v); update(); }, { color: SERVICES[v] || '#888', count: n }))
+    );
+    $('#pricePresets').replaceChildren(
+      ...[[0, 20], [20, 40], [40, '']].map(([a, b]) => {
+        const lbl = b === '' ? `R$ ${a}+` : a === 0 ? `até ${b}` : `${a}–${b}`;
+        const on = String(S.pmin || 0) === String(a) && String(S.pmax) === String(b);
+        return chip(lbl, on, () => {
+          if (on) { S.pmin = ''; S.pmax = ''; } else { S.pmin = a ? String(a) : ''; S.pmax = String(b); }
+          syncInputs();
+          update();
+        });
+      })
+    );
+    return;
+  }
   // lojas
   const sc = isCoupons
     ? countBy(COUPONS.filter((c) => couponMatch(c, true)), (c) => c.store)
@@ -604,6 +709,7 @@ function activeTags() {
   if (S.q) add(`“${S.q}”`, () => (S.q = ''));
   S.stores.forEach((s) => add(STORES[s]?.name || s, () => (S.stores = S.stores.filter((x) => x !== s))));
   S.brands.forEach((b) => add(b, () => (S.brands = S.brands.filter((x) => x !== b))));
+  S.services.forEach((v) => add(v, () => (S.services = S.services.filter((x) => x !== v))));
   Object.entries(S.spec).forEach(([k, vs]) => vs.forEach((v) => add(v, () => (S.spec = { ...S.spec, [k]: vs.filter((x) => x !== v) }))));
   $('#activeTags').replaceChildren(
     ...tags.map(([l, off]) => {
@@ -630,18 +736,26 @@ function couponMatch(c, skipStore) {
 const NOTES = {
   radar: 'Posts de cupom em hardware (Telegram e Promobit) que não informam o preço “de” — não dá pra garantir os 50%, mas costumam ser os melhores preços do momento. Mostrando as últimas 48 h, só marcas boas.',
   coupons: 'Cupons gerais das lojas, das últimas 36 h. Muitos esgotam em minutos e alguns valem só para itens selecionados ou no app.',
+  streaming: 'Promoções de assinatura (Netflix, Disney+, Max, Prime Video, Spotify…) postadas no Telegram e no Promobit nos últimos 7 dias. Confira as condições: muitas valem só para novos assinantes ou por tempo limitado.',
 };
 
 function renderGrid() {
   $('#viewNote').hidden = !NOTES[S.view];
   $('#viewNote').textContent = NOTES[S.view] || '';
-  $('.sort').hidden = S.view === 'coupons';
+  $('.sort').hidden = S.view === 'coupons' || S.view === 'streaming';
   $$('.views button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === S.view)));
   if (S.view === 'coupons') {
     const list = COUPONS.filter((c) => couponMatch(c));
     $('#count').innerHTML = `<b>${list.length}</b> ${list.length === 1 ? 'cupom' : 'cupons'}`;
     $('#empty').hidden = list.length > 0;
     grid.replaceChildren(...list.map((c, i) => Object.assign(ticket(c), { style: `animation-delay:${Math.min(i, 16) * 18}ms` })));
+    return;
+  }
+  if (S.view === 'streaming') {
+    const list = STREAMS.filter((x) => streamMatch(x));
+    $('#count').innerHTML = `<b>${list.length}</b> ${list.length === 1 ? 'promoção' : 'promoções'} de streaming`;
+    $('#empty').hidden = list.length > 0;
+    grid.replaceChildren(...list.map((x, i) => Object.assign(streamCard(x), { style: `animation-delay:${Math.min(i, 16) * 18}ms` })));
     return;
   }
   const list = POOL().filter((d) => baseFilter(d)).sort(SORTS[S.sort] || SORTS.disc);
@@ -661,6 +775,7 @@ function renderStats() {
   $('#stBest').textContent = ALL.length ? `-${Math.max(...ALL.map((d) => d.discount))}%` : '—';
   $('#stRadar').textContent = $('#vRadar').textContent = RADAR.length;
   $('#stCoupons').textContent = $('#vCoupons').textContent = COUPONS.length;
+  $('#vStreaming').textContent = STREAMS.length;
   if (META.telegramChannels?.length) $('#tgList').textContent = META.telegramChannels.map((c) => `@${c}`).join(', ');
   const up = $('#updated');
   const stale = META.updatedAt && Date.now() - new Date(META.updatedAt) > 3 * 3600e3;
@@ -757,6 +872,7 @@ async function load() {
   ALL = (j.deals || []).filter((d) => d && d.price > 0);
   RADAR = (j.radar || []).filter((d) => d && d.price > 0);
   COUPONS = j.coupons || [];
+  STREAMS = (j.streaming || []).filter((x) => x && x.price >= 0);
   return ALL;
 }
 
@@ -765,7 +881,7 @@ function skeletons() {
 }
 
 // ------------------------------------------------------------------ alertas
-const NDEF = { on: false, min: 60, max: 100, cats: [], maxPrice: '', radar: false, coupons: false };
+const NDEF = { on: false, min: 60, max: 100, cats: [], maxPrice: '', radar: false, coupons: false, streaming: false };
 let N = { ...NDEF, ...store.get('alerts', {}) };
 let seen = new Set(store.get('seen', []));
 
@@ -800,6 +916,7 @@ function openSheet() {
   $('#nMaxPrice').value = N.maxPrice;
   $('#nRadar').checked = !!N.radar;
   $('#nCoupons').checked = !!N.coupons;
+  $('#nStreaming').checked = !!N.streaming;
   nCatsSel = [...N.cats];
   $('#nEveryHint').textContent =
     'Nesta versão online a coleta é diária (09:00) e os alertas são checados quando você abre a página. Para aviso na hora, use o app ntfy abaixo ou a versão local.';
@@ -812,7 +929,7 @@ function openSheet() {
   if (topic) {
     $('#ntfyMin').textContent = META.ntfyMin || 60;
     $('#topics').replaceChildren(
-      ...[['', 'Todas 50%+'], ...CATS.filter((c) => c.id !== 'all').map((c) => [`-${c.id}`, c.short || c.label]), ['-radar', 'Radar de cupons'], ['-cupons', 'Cupons de loja']].map(([suf, l]) =>
+      ...[['', 'Todas 50%+'], ...CATS.filter((c) => c.id !== 'all').map((c) => [`-${c.id}`, c.short || c.label]), ['-radar', 'Radar de cupons'], ['-cupons', 'Cupons de loja'], ['-streaming', 'Streamings']].map(([suf, l]) =>
         Object.assign(document.createElement('a'), { href: `https://ntfy.sh/${topic}${suf}`, target: '_blank', rel: 'noopener', textContent: `${l} ↗`, title: `${topic}${suf}` })
       )
     );
@@ -836,6 +953,7 @@ $('#notifForm').addEventListener('submit', async (e) => {
     maxPrice: $('#nMaxPrice').value,
     radar: $('#nRadar').checked,
     coupons: $('#nCoupons').checked,
+    streaming: $('#nStreaming').checked,
   };
   if (N.on && 'Notification' in window && Notification.permission !== 'granted') {
     const p = await Notification.requestPermission();
@@ -843,7 +961,7 @@ $('#notifForm').addEventListener('submit', async (e) => {
   }
   store.set('alerts', N);
   // ao ativar, o que já está na tela conta como visto — só avisamos do que for novo
-  if (N.on) { [...ALL, ...RADAR, ...COUPONS].forEach((d) => seen.add(d.id)); saveSeen(); }
+  if (N.on) { [...ALL, ...RADAR, ...COUPONS, ...STREAMS].forEach((d) => seen.add(d.id)); saveSeen(); }
   sheet.close();
   paintBell();
   toast(N.on ? `Alertas ligados: ${N.min}–${N.max}% · ${N.cats.length ? N.cats.map((c) => CATS.find((x) => x.id === c).short).join(', ') : 'todas as categorias'}` : 'Alertas desligados');
@@ -890,7 +1008,8 @@ async function checkAlerts() {
   const fresh = ALL.filter((d) => !seen.has(d.id));
   const freshRadar = RADAR.filter((d) => !seen.has(d.id));
   const freshCoupons = COUPONS.filter((c) => !seen.has(c.id));
-  [...fresh, ...freshRadar, ...freshCoupons].forEach((d) => seen.add(d.id));
+  const freshStreams = STREAMS.filter((x) => !seen.has(x.id));
+  [...fresh, ...freshRadar, ...freshCoupons, ...freshStreams].forEach((d) => seen.add(d.id));
   saveSeen();
   if (N.radar) {
     const r = freshRadar.filter((d) => (!N.cats.length || N.cats.includes(d.category)) && (!N.maxPrice || d.price <= +N.maxPrice));
@@ -898,6 +1017,10 @@ async function checkAlerts() {
   }
   if (N.coupons) {
     for (const c of freshCoupons.slice(0, 3)) await showNotif({ couponItem: true, id: c.id, title: `Cupom ${STORES[c.store]?.name}: ${c.code}`, body: c.discount || c.title || '', url: c.url || location.href });
+  }
+  if (N.streaming) {
+    for (const x of freshStreams.slice(0, 3))
+      await showNotif({ couponItem: true, id: x.id, title: `${x.service}: ${streamPrice(x).join('')}`, body: x.title, url: x.url });
   }
   const hits = fresh.filter(matchAlert).sort(SORTS.disc);
   for (const d of hits.slice(0, 5)) await showNotif(d);
