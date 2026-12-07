@@ -168,7 +168,7 @@ kbd { font: 500 11px/1 var(--f-mono); color: var(--muted); border: 1px solid var
 :root[data-theme='light'] #stBest { color: #5c7a00; }
 
 /* ============ Views (50%+ / radar / cupons) ============ */
-.views { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.views { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
 .views button {
   position: relative; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: 12px; align-items: center;
   text-align: left; padding: 13px 16px; border-radius: 14px; cursor: pointer;
@@ -456,7 +456,7 @@ input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border-radius
   .live span { display: none; }
 }
 @media (max-width: 640px) {
-  .views { gap: 6px; }
+  .views { gap: 6px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .views button { padding: 10px; grid-template-columns: 1fr; }
   .views b { font-size: 13px; }
   .views span { display: none; }
