@@ -70,12 +70,38 @@ No seu PC a Pichau e a Terabyte funcionam: o Cloudflare libera o Chrome headless
 
 Testes: `npm test`.
 
-## Quatro visões
+## Usados (OLX e Enjoei)
+
+A aba **Usados** mostra só o que vale a pena comprar usado:
+
+- **Preço:** no máximo 70% do preço de novo (`USED_MAX_RATIO`), que é a mediana do menor preço de novo por dia no nosso histórico (30 dias, todas as lojas). Placa de vídeo é comparada pelo chip e pela memória, de qualquer marca. Videogame pelo modelo. O resto pelo código do modelo. O usado também não pode custar mais que a mediana dos outros usados do mesmo modelo coletados na rodada.
+- **"Novo" inflado:** peça descontinuada às vezes só aparece "nova" em marketplace, por um preço absurdo. Se o preço de novo passa de 2,5× a mediana dos usados, ele é ignorado. Nesse caso, e quando o modelo não tem preço de novo, a comparação é com os outros usados: até 80% da mediana deles (`USED_VS_USED`), com pelo menos 3 anúncios (`USED_MARKET_MIN`). O card diz qual referência foi usada.
+- **Golpe:** menos de 40% da mediana dos outros usados (ou de 25% do novo, sem usados para comparar) é descartado.
+- **Estado:** na OLX, só a condição "Novo", "Usado - Excelente" ou "Usado - Bom". Em todas, sai o que fala em defeito, avaria, queimada, "para peças", tela trincada, mineração, "leia a descrição"… no título ou, no Enjoei, na descrição. "Sem defeito" e "nunca minerou" passam.
+- **Vendedor:** na OLX, nota 4,5 ou mais (`OLX_MIN_RATING`; sem nota fica de fora). No Enjoei, só vendedores com o selo de experientes do próprio Enjoei e com pelo menos 5 vendas (`ENJOEI_MIN_SALES`).
+
+A OLX é lida pelo Chrome headless (como a Pichau), então só funciona no PC. O Enjoei usa a busca pública e funciona também online. O Mercado Livre ficou de fora: ele recusa até o navegador automatizado. Anúncio que sumiu da busca sai da lista. Se a plataforma estiver fora do ar, os anteriores ficam por até 72 h.
+
+## Frete pelo seu CEP (só no PC)
+
+Na barra acima das ofertas há um campo **CEP p/ frete**. Sem CEP, nada acontece. Com CEP, cada card ganha **Calcular frete**. O Garimpo abre a página da oferta num Chrome escondido (Playwright, sem janela), digita o CEP e mostra o frete mais barato, o prazo e o total. Passe o mouse para ver todas as opções. Leva de 5 a 20 s. O resultado fica guardado por 6 h e o Chrome fecha sozinho depois de 3 min sem uso.
+
+| Loja | Frete |
+|---|---|
+| KaBuM, OLX, Amazon | valor e prazo reais para o CEP |
+| Terabyte | a página não calcula: mostra o frete grátis quando a loja anuncia |
+| Enjoei | só com login: mostra "frete grátis" quando o anúncio tem |
+| Pichau, Mercado Livre, Shopee, Magalu, AliExpress, Pato Loco | "veja na loja" (bloqueiam o navegador automatizado ou pedem login) |
+
+O servidor só calcula o frete de ofertas que estão na lista: a página manda o id da oferta, nunca um endereço.
+
+## Cinco visões
 
 | Visão | O que é |
 |---|---|
 | **50%+ OFF** | Desconto comprovado: preço "de" anunciado pela loja (ou preço regular do mesmo modelo no KaBuM) contra o preço atual. |
 | **Radar de cupons** | Posts de cupom em hardware (Telegram e Promobit) que não trazem o preço "de". Não dá para garantir os 50%, mas normalmente são os melhores preços do momento. |
+| **Usados** | OLX e Enjoei: bom estado, vendedor bem avaliado e preço bem abaixo do novo (veja acima). |
 | **Cupons de loja** | Cupons gerais, como "R$ 250 OFF acima de R$ 999" no Mercado Livre, Amazon, Shopee, Magalu, AliExpress e KaBuM. |
 | **Streamings** | Promoções de assinatura (Netflix, Disney+, Max, Prime Video, Globoplay, Paramount+, Spotify, YouTube Premium…) postadas no Telegram e no Promobit nos últimos 7 dias (`STREAMING_HOURS`). Mostra o preço por mês ou por ano, o preço "de" e o desconto quando o post informa, e por quanto tempo vale ("por 12 meses"). Planos de internet ou de celular "com Netflix incluso" ficam de fora. |
 
@@ -89,12 +115,14 @@ scraper/scrape.mjs → data/deals.json
   ├─ Amazon         busca com filtro de desconto
   ├─ Pato Loco      páginas de categoria
   ├─ Promobit       agregador (cupons de ML, Shopee, Magalu, Amazon, KaBuM, Pichau, Terabyte)
-  └─ Telegram       prévia pública dos canais (t.me/s/<canal>): Mercado Livre, Shopee, AliExpress…
+  ├─ Telegram       prévia pública dos canais (t.me/s/<canal>): Mercado Livre, Shopee, AliExpress…
+  ├─ OLX            usados, Chrome headless (só funciona no PC)
+  └─ Enjoei         usados, busca pública
 ```
 
 Canais padrão: `pcdofafapromo`, `ofertasbenevides`, `ofertasdecomputador`, `EconoMister`, `LinksBrazil`, `gamerdasofertas`, `linguicapromocoes`, `ofertasportateis`. Para trocar, use `TELEGRAM_CHANNELS=canal1,canal2` (variável de ambiente ou variável do repositório).
 
-Filtros aplicados em todas as fontes: só produtos novos (descarta usado, recondicionado e open box), só informática e só marcas da lista boa de cada categoria. Duex, Positivo, Multilaser, Vaio/Compaq BR, Afox, Goline, BRX, Redragon e similares são bloqueadas (`scraper/classify.mjs`).
+Filtros aplicados em todas as fontes (menos a aba Usados): só produtos novos (descarta usado, recondicionado e open box), só informática e só marcas da lista boa de cada categoria. Duex, Positivo, Multilaser, Vaio/Compaq BR, Afox, Goline, BRX, Redragon e similares são bloqueadas (`scraper/classify.mjs`).
 
 ## Alertas
 

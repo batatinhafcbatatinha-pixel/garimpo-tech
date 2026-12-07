@@ -6,6 +6,7 @@
     "test": "node --test test/"
   },
   "dependencies": {
+    "playwright-core": "1.65.2",
     "telegram": "2.26.22"
   }
 }

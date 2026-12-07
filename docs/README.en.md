@@ -69,12 +69,38 @@ On your PC, Pichau and Terabyte work: Cloudflare lets headless Chrome through fr
 
 Tests: `npm test`.
 
-## Four views
+## Used items (OLX and Enjoei)
+
+The **Usados** (Used) tab shows only what is worth buying used:
+
+- **Price:** at most 70% of the new price (`USED_MAX_RATIO`), which is the median of the lowest new price per day in our history (30 days, all stores). Graphics cards are matched by chip and memory, any brand. Consoles by model. Everything else by model code. The used item also cannot cost more than the median of the other used listings of the same model collected in that run.
+- **Inflated "new" price:** discontinued parts are sometimes only sold "new" on marketplaces at absurd prices. If the new price is more than 2.5× the used median, it is ignored. In that case, and when the model has no new price, the comparison is against the other used listings: at most 80% of their median (`USED_VS_USED`), with at least 3 listings (`USED_MARKET_MIN`). The card says which reference was used.
+- **Scams:** below 40% of the used median (or 25% of the new price, when there are no used listings to compare) is discarded.
+- **Condition:** on OLX, only "Novo", "Usado - Excelente" or "Usado - Bom". Everywhere, listings that mention defects, damage, burnt, "for parts", cracked screen, mining, "read the description"… in the title or, on Enjoei, in the description are dropped. "No defects" and "never mined" pass.
+- **Seller:** on OLX, rating 4.5 or higher (`OLX_MIN_RATING`; no rating means out). On Enjoei, only sellers with Enjoei's own experienced-seller badge and at least 5 sales (`ENJOEI_MIN_SALES`).
+
+OLX is read with headless Chrome (like Pichau), so it only works on the PC. Enjoei uses the public search and also works online. Mercado Livre is left out: it refuses even the automated browser. A listing that disappears from search leaves the list. If a platform is down, the previous ones stay for up to 72 h.
+
+## Shipping to your CEP (PC only)
+
+Above the deals there is a **CEP p/ frete** field. Without a CEP, nothing happens. With a CEP, each card gets **Calcular frete** (Calculate shipping). Garimpo opens the deal's page in a hidden Chrome (Playwright, no window), types the CEP and shows the cheapest shipping, the delivery time and the total. Hover to see every option. Takes 5 to 20 s. The result is kept for 6 h and Chrome closes by itself after 3 min without use.
+
+| Store | Shipping |
+|---|---|
+| KaBuM, OLX, Amazon | real price and delivery time for the CEP |
+| Terabyte | the page does not calculate: shows free shipping when the store advertises it |
+| Enjoei | login only: shows "free shipping" when the listing has it |
+| Pichau, Mercado Livre, Shopee, Magalu, AliExpress, Pato Loco | "see the store" (they block the automated browser or require login) |
+
+The server only quotes deals that are in the list: the page sends the deal id, never an address.
+
+## Five views
 
 | View | What it is |
 |---|---|
 | **50%+ OFF** | Proven discount: the "from" price advertised by the store (or the regular price of the same model on KaBuM) against the current price. |
 | **Radar de cupons** (Coupon radar) | Coupon posts for hardware (Telegram and Promobit) that do not include the "from" price. 50% cannot be guaranteed, but they are usually the best prices of the moment. |
+| **Usados** (Used) | OLX and Enjoei: good condition, well-rated seller and a price well below new (see above). |
 | **Cupons de loja** (Store coupons) | General coupons, such as "R$ 250 OFF over R$ 999" at Mercado Livre, Amazon, Shopee, Magalu, AliExpress and KaBuM. |
 | **Streamings** | Subscription deals (Netflix, Disney+, Max, Prime Video, Globoplay, Paramount+, Spotify, YouTube Premium…) posted on Telegram and Promobit in the last 7 days (`STREAMING_HOURS`). Shows the price per month or per year, the "from" price and discount when the post gives them, and how long the price lasts ("for 12 months"). Internet or mobile plans "with Netflix included" are left out. |
 
@@ -88,12 +114,14 @@ scraper/scrape.mjs → data/deals.json
   ├─ Amazon         search with discount filter
   ├─ Pato Loco      category pages
   ├─ Promobit       aggregator (coupons from ML, Shopee, Magalu, Amazon, KaBuM, Pichau, Terabyte)
-  └─ Telegram       channels' public preview (t.me/s/<channel>): Mercado Livre, Shopee, AliExpress…
+  ├─ Telegram       channels' public preview (t.me/s/<channel>): Mercado Livre, Shopee, AliExpress…
+  ├─ OLX            used items, headless Chrome (works only on the PC)
+  └─ Enjoei         used items, public search
 ```
 
 Default channels: `pcdofafapromo`, `ofertasbenevides`, `ofertasdecomputador`, `EconoMister`, `LinksBrazil`, `gamerdasofertas`, `linguicapromocoes`, `ofertasportateis`. To change them, use `TELEGRAM_CHANNELS=channel1,channel2` (environment variable or repository variable).
 
-Filters applied to all sources: only new products (discards used, refurbished and open box), only computer hardware, and only brands from the good list of each category. Duex, Positivo, Multilaser, Vaio/Compaq BR, Afox, Goline, BRX, Redragon and similar are blocked (`scraper/classify.mjs`).
+Filters applied to all sources (except the Used tab): only new products (discards used, refurbished and open box), only computer hardware, and only brands from the good list of each category. Duex, Positivo, Multilaser, Vaio/Compaq BR, Afox, Goline, BRX, Redragon and similar are blocked (`scraper/classify.mjs`).
 
 ## Alerts
 

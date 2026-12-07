@@ -215,6 +215,25 @@ const server = http.createServer(async (req, res) => {
 
   if (p === '/api/status') return json(res, 200, status());
 
+  // Frete por CEP de uma oferta (sob demanda). Recebe só o id: a URL sai do deals.json, nunca da requisição.
+  if (p === '/api/frete' && req.method === 'POST') {
+    let j;
+    try {
+      j = await readBody(req);
+    } catch {
+      return json(res, 400, { error: 'JSON inválido' });
+    }
+    try {
+      const data = JSON.parse(await readFile(DATA, 'utf8'));
+      const deal = [...(data.deals || []), ...(data.radar || []), ...(data.used || [])].find((d) => d.id === j.id);
+      if (!deal) return json(res, 404, { ok: false, reason: 'Oferta não encontrada (pode ter saído da lista).' });
+      const { quote } = await import('./scraper/frete.mjs');
+      return json(res, 200, await quote(deal, j.cep, { log }));
+    } catch (e) {
+      return json(res, 500, { ok: false, reason: e.message });
+    }
+  }
+
   if (p === '/api/events') {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
     res.write(`event: status\ndata: ${JSON.stringify(status())}\n\n`);

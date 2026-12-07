@@ -23,6 +23,8 @@ const STORES = {
   mercadolivre: { name: 'Mercado Livre', c: '#ffe600' },
   shopee: { name: 'Shopee', c: '#ee4d2d' },
   aliexpress: { name: 'AliExpress', c: '#ff4747' },
+  olx: { name: 'OLX', c: '#8a2be2', used: true },
+  enjoei: { name: 'Enjoei', c: '#f05b78', used: true },
 };
 
 const ICON = {
@@ -240,14 +242,15 @@ let ALL = [];
 let RADAR = [];
 let COUPONS = [];
 let STREAMS = [];
+let USED = [];
 let META = {};
-const POOL = () => (S.view === 'radar' ? RADAR : ALL);
+const POOL = () => (S.view === 'radar' ? RADAR : S.view === 'used' ? USED : ALL);
 const when = (d) => d.postedAt || d.firstSeen;
 
 function readHash() {
   const p = new URLSearchParams(location.hash.slice(1));
   const o = {};
-  if (['radar', 'coupons', 'streaming'].includes(p.get('v'))) o.view = p.get('v');
+  if (['radar', 'used', 'coupons', 'streaming'].includes(p.get('v'))) o.view = p.get('v');
   if (p.get('serv')) o.services = p.get('serv').split(',');
   if (p.get('cat')) o.cat = p.get('cat');
   if (p.get('q')) o.q = p.get('q');
@@ -384,7 +387,7 @@ function card(d) {
     c.title = 'Copiar cupom';
     c.onclick = () => copy(d.coupon, c);
   }
-  if (d.hist) {
+  if (d.hist && !d.used) {
     // conferido contra o histórico de preços (o nosso, ou o do Zoom/Buscapé enquanto o nosso enche)
     const h = $('.hist', el);
     h.hidden = false;
@@ -392,12 +395,120 @@ function card(d) {
     h.textContent = `menor em 30 dias R$ ${brl(d.hist.min30)} · mediana R$ ${brl(d.hist.median30)} · ${src}`;
     h.title = `Desconto conferido contra ${d.hist.days} dias de preço antes da oferta aparecer`;
   }
-  if (d.ref) {
+  if (d.ref && !d.used) {
     const r = $('.ref', el);
     r.hidden = false;
     r.textContent = `* "De" estimado: ${d.ref.toLowerCase()}.`;
   }
+  if (d.used) usedCard(d, el);
+  freteRow(d, $('.frete', el));
   return el;
+}
+
+// ------------------------------------------------------------------ frete por CEP (só versão local, sob demanda)
+// Nada é calculado sem CEP. Com CEP, cada card ganha "Calcular frete"; o servidor abre a página da loja
+// escondido (Playwright), digita o CEP e devolve o frete. Resultado guardado aqui por oferta+CEP.
+let CEP = store.get('cep', '');
+const FRETE = new Map(); // `${id}|${cep}` → { loading } | resposta do servidor
+const cepFmt = (c) => (c.length > 5 ? `${c.slice(0, 5)}-${c.slice(5)}` : c);
+function freteRow(d, box) {
+  if (!LOCAL || CEP.length !== 8) return;
+  box.hidden = false;
+  const r = FRETE.get(`${d.id}|${CEP}`);
+  if (!r) {
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Calcular frete' });
+    b.title = `Frete para o CEP ${cepFmt(CEP)}`;
+    b.onclick = () => calcFrete(d, box);
+    box.replaceChildren(b);
+    return;
+  }
+  if (r.loading) {
+    box.innerHTML = '<button type="button" disabled>Calculando frete…</button><small>leva uns segundos</small>';
+    return;
+  }
+  if (!r.ok) {
+    box.innerHTML = `<span>Frete: veja na loja</span>`;
+    box.title = r.reason || '';
+    return;
+  }
+  const c = r.cheapest;
+  const price = c.price === 0 ? '<b class="is-free">Frete grátis</b>' : `Frete <b>R$ ${brl(c.price)}</b>`;
+  const eta = c.eta ? ` · ${c.eta.replace(/^até /, 'chega até ')}` : '';
+  box.innerHTML = `<span>${price}${eta}</span>${c.price > 0 ? `<small>total R$ ${brl(r.total)}</small>` : ''}`;
+  box.title = [
+    `CEP ${cepFmt(r.cep)}${r.announced ? ' · frete grátis anunciado pela loja (confira a região)' : ''}`,
+    ...r.options.map((o) => `${o.name}: ${o.price === 0 ? 'grátis' : `R$ ${brl(o.price)}`}${o.eta ? ` (${o.eta})` : ''}`),
+  ].join('\n');
+}
+async function calcFrete(d, box) {
+  const key = `${d.id}|${CEP}`;
+  FRETE.set(key, { loading: true });
+  freteRow(d, box);
+  try {
+    const r = await fetch('api/frete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: d.id, cep: CEP }) });
+    FRETE.set(key, await r.json());
+  } catch {
+    FRETE.set(key, { ok: false, reason: 'O servidor local não respondeu.' });
+  }
+  const res = FRETE.get(key);
+  if (!res.ok && !res.unsupported) FRETE.delete(key); // erro passageiro: o botão volta
+  if (box.isConnected) freteRow(d, box);
+  if (!res.ok && !res.unsupported) toast(res.reason || 'Não deu para calcular o frete');
+}
+function setupCep() {
+  const box = $('#cepBox'), input = $('#cep');
+  box.hidden = false;
+  input.value = cepFmt(CEP);
+  box.classList.toggle('is-set', CEP.length === 8);
+  input.addEventListener('input', () => {
+    const v = input.value.replace(/\D/g, '').slice(0, 8);
+    input.value = cepFmt(v);
+    const next = v.length === 8 ? v : '';
+    if (next === CEP) return;
+    CEP = next;
+    store.set('cep', CEP);
+    box.classList.toggle('is-set', !!CEP);
+    renderGrid();
+  });
+}
+
+// Usado: o riscado é o preço de referência (novo, ou outros usados), mais estado, vendedor, frete e cidade.
+const UI = {
+  cond: '<path d="M20 6 9 17l-5-5"/>',
+  star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+  truck: '<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.5"/><circle cx="17" cy="17.5" r="1.5"/>',
+  pin: '<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+};
+function usedCard(d, el) {
+  const h = d.hist || {};
+  const badge = $('.badge', el);
+  badge.classList.remove('is-insane', 'is-hot', 'is-low');
+  badge.classList.add(d.discount >= 50 ? 'is-hot' : 'is-low');
+  badge.title = h.kind === 'novo' ? 'Mais barato que o preço de novo' : 'Mais barato que os outros usados do mesmo modelo';
+  $('.old', el).textContent = `${h.kind === 'novo' ? 'novo' : 'usados'} R$ ${brl(d.oldPrice)}`;
+  const parts = [];
+  if (h.kind === 'novo') parts.push(`novo: mediana R$ ${brl(h.median30)}${h.days > 1 ? ` em ${h.days} dias` : ' hoje'}`);
+  if (h.usedMedian) parts.push(`${h.usedN} usados parecidos: mediana R$ ${brl(h.usedMedian)}`);
+  const hl = $('.hist', el);
+  hl.hidden = !parts.length;
+  hl.textContent = parts.join(' · ');
+  hl.title = d.ref || '';
+  const info = [];
+  const li = (icon, text, cls = '', title = '') =>
+    info.push(`<li class="${cls}"${title ? ` title="${title}"` : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${UI[icon]}</svg>${text}</li>`);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  if (d.condition) li('cond', esc(d.condition.replace(/^Usado - /, 'Usado, ').toLowerCase().replace(/^./, (c) => c.toUpperCase())));
+  const s = d.seller || {};
+  if (s.rating != null) li('star', `${s.rating.toFixed(1).replace('.', ',')}${s.name ? ` · ${esc(s.name)}` : ''}`, '', 'Nota do vendedor na OLX (0 a 5)');
+  else if (s.sales != null) li('star', `${s.sales} vendas${s.name ? ` · ${esc(s.name)}` : ''}`, '', 'Vendas do vendedor no Enjoei (vendedor experiente)');
+  const ship = { free: 'Frete grátis', platform: d.store === 'olx' ? 'Envio pela OLX' : 'Envio pelo Enjoei', local: 'Combinar entrega' }[d.shipping];
+  if (ship) li('truck', ship, d.shipping === 'free' ? 'is-free' : '');
+  if (d.location) li('pin', esc(d.location));
+  const ul = $('.usedinfo', el);
+  ul.innerHTML = info.join('');
+  ul.hidden = !info.length;
+  $('.go', el).firstChild.textContent = 'Ver anúncio ';
+  $('.fresh', el).textContent = 'recente'; // "novo" aqui confundiria com produto novo
 }
 
 const PERIOD = { 'mês': '/mês', ano: '/ano' };
@@ -647,8 +758,10 @@ function renderFilters() {
   const sc = isCoupons
     ? countBy(COUPONS.filter((c) => couponMatch(c, true)), (c) => c.store)
     : countBy(POOL().filter((d) => baseFilter(d, 'store')), (d) => d.store);
+  // usados: só OLX e Enjoei; nas outras abas, só as lojas de novos
+  const storeList = Object.entries(STORES).filter(([, v]) => !v.used === (S.view !== 'used'));
   $('#storeChips').replaceChildren(
-    ...Object.entries(STORES).map(([k, v]) =>
+    ...storeList.map(([k, v]) =>
       chip(v.name, S.stores.includes(k), () => { S.stores = toggle(S.stores, k); update(); }, { color: v.c, count: sc.get(k) || 0 })
     )
   );
@@ -735,6 +848,7 @@ function couponMatch(c, skipStore) {
 
 const NOTES = {
   radar: 'Posts de cupom em hardware (Telegram e Promobit) que não informam o preço “de” — não dá pra garantir os 50%, mas costumam ser os melhores preços do momento. Mostrando as últimas 48 h, só marcas boas.',
+  used: 'Usados da OLX e do Enjoei que valem a pena: pelo menos 30% abaixo do preço de novo do nosso histórico e não acima dos outros usados do mesmo modelo. Só anúncios em bom estado (sem defeito, avaria ou “para peças” no título, na condição ou na descrição), de vendedor com nota 4,5+ na OLX ou com vendas no Enjoei. Preço bem abaixo dos outros usados é descartado como suspeito. Confira fotos e descrição antes de comprar.',
   coupons: 'Cupons gerais das lojas, das últimas 36 h. Muitos esgotam em minutos e alguns valem só para itens selecionados ou no app.',
   streaming: 'Promoções de assinatura (Netflix, Disney+, Max, Prime Video, Spotify…) postadas no Telegram e no Promobit nos últimos 7 dias. Confira as condições: muitas valem só para novos assinantes ou por tempo limitado.',
 };
@@ -776,13 +890,14 @@ function renderStats() {
   $('#stRadar').textContent = $('#vRadar').textContent = RADAR.length;
   $('#stCoupons').textContent = $('#vCoupons').textContent = COUPONS.length;
   $('#vStreaming').textContent = STREAMS.length;
+  $('#vUsed').textContent = USED.length;
   if (META.telegramChannels?.length) $('#tgList').textContent = META.telegramChannels.map((c) => `@${c}`).join(', ');
   const up = $('#updated');
   const stale = META.updatedAt && Date.now() - new Date(META.updatedAt) > 3 * 3600e3;
   up.classList.toggle('is-stale', !!stale);
   $('span', up).textContent = META.updatedAt ? `atualizado ${ago(META.updatedAt)}` : 'sem dados';
   const src = META.sources || {};
-  const names = { promobit: 'Promobit', kabum: 'KaBuM API', amazon: 'Amazon', patoloco: 'Pato Loco', pichau: 'Pichau', terabyte: 'Terabyte', telegram: 'Telegram', live: 'Live' };
+  const names = { promobit: 'Promobit', kabum: 'KaBuM API', amazon: 'Amazon', patoloco: 'Pato Loco', pichau: 'Pichau', terabyte: 'Terabyte', telegram: 'Telegram', live: 'Live', olx: 'OLX (usados)', enjoei: 'Enjoei (usados)' };
   $('#sourceStatus').innerHTML = Object.entries(src)
     .filter(([k]) => k !== 'historico')
     .map(([k, v]) => `<span class="src ${v.ok ? '' : 'is-off'}">${names[k] || k}: ${v.ok ? `${v.count}` : 'fora do ar'}</span>`)
@@ -873,6 +988,7 @@ async function load() {
   RADAR = (j.radar || []).filter((d) => d && d.price > 0);
   COUPONS = j.coupons || [];
   STREAMS = (j.streaming || []).filter((x) => x && x.price >= 0);
+  USED = (j.used || []).filter((d) => d && d.price > 0);
   return ALL;
 }
 
@@ -1213,6 +1329,7 @@ async function connectLocal() {
   }
   $('#everyBox').hidden = false;
   $('#f5Box').hidden = false;
+  setupCep();
   setupLive();
   paintCollector();
   $('#every').addEventListener('change', async (e) => {

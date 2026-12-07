@@ -329,6 +329,23 @@ input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border-radius
 .go svg { width: 15px; height: 15px; }
 .ref { margin: -2px 0 0; font-size: 11px; color: var(--muted); }
 .hist { margin: -2px 0 0; font: 500 11px/1.35 var(--f-mono); color: var(--text-2); }
+/* frete por CEP (versão local) */
+.cepbox { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.cepbox svg { width: 15px; height: 15px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.cepbox input { width: 92px; border: 0; background: none; color: var(--text); font: 500 12.5px var(--f-mono); outline: none; }
+.cepbox.is-set { border-color: var(--line-2); }
+.frete { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 12px; color: var(--text-2); }
+.frete button { padding: 0; border: 0; background: none; color: var(--text); font: 600 12px var(--f-body); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-2); cursor: pointer; }
+.frete button:disabled { cursor: progress; color: var(--muted); text-decoration: none; }
+.frete b { color: var(--text); font-weight: 600; }
+.frete .is-free { color: var(--text); }
+.frete small { color: var(--muted); font-size: 11.5px; }
+/* usados: estado, vendedor, frete e cidade, em texto corrido (não são specs do produto) */
+.usedinfo { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: -2px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--text-2); }
+.usedinfo li { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.usedinfo svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; color: var(--muted); }
+.usedinfo .is-free { color: var(--text); font-weight: 600; }
+.usedinfo .is-free svg { color: var(--accent); }
 
 /* ============ Ticket (cupom de loja) ============ */
 .ticket {

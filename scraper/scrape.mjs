@@ -6,6 +6,7 @@
 //   radar   — posts de cupom em hardware sem como comprovar os 50% (últimas RADAR_HOURS)
 //   coupons — cupons gerais de loja (ex.: "R$ 250 OFF acima de R$ 999")
 //   streaming — promoções de assinatura (Netflix, Disney+, Max, Spotify...), das últimas STREAMING_HOURS
+//   used    — usados da OLX e do Enjoei que valem a pena contra o preço de novo (scraper/used.mjs)
 
 import { writeFile, readFile, mkdir, rename } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
@@ -17,6 +18,7 @@ import { detectCategory, detectBrand, extractSpecs, isNew, strip, moboSlotsFromS
 import { verify, checkRadar, recordPrice, prune, loadJson, saveJson, dayOf } from './history.mjs';
 import { loadState, applyState, captureState } from './state.mjs';
 import { enrichExternal } from './external.mjs';
+import { collectUsed, mergeUsed } from './used.mjs';
 
 const MIN_DISCOUNT = +(process.env.MIN_DISCOUNT || 50);
 const KEEP_HOURS = +(process.env.KEEP_HOURS || 72);
@@ -50,6 +52,8 @@ export const STORES = {
   mercadolivre: 'Mercado Livre',
   shopee: 'Shopee',
   aliexpress: 'AliExpress',
+  olx: 'OLX',
+  enjoei: 'Enjoei',
 };
 
 const storeKey = (name = '', domain = '') => {
@@ -1097,7 +1101,7 @@ function reclassify(d) {
 
 // Junta o que já foi coletado nesta rodada com o anterior e aplica as regras de validade.
 // opts.hist / opts.ext (versão local): confere o desconto contra o histórico de preços e tira as infladas.
-function build(prev, results, now, { hist, ext } = {}) {
+function build(prev, results, now, { hist, ext, used: usedResults } = {}) {
   const nowMs = Date.parse(now);
   const prevAll = [...(prev.deals || []), ...(prev.radar || [])];
   const prevById = new Map(prevAll.map((d) => [d.id, d]));
@@ -1162,7 +1166,11 @@ function build(prev, results, now, { hist, ext } = {}) {
     if (!streamUniq.has(streamKey(s))) streamUniq.set(streamKey(s), s);
   const streaming = [...streamUniq.values()].sort((a, b) => (b.postedAt || b.firstSeen).localeCompare(a.postedAt || a.firstSeen));
 
+  // usados: os desta coleta (quando já rodou) junto com os anteriores; antes disso, os da coleta anterior
+  const used = usedResults ? mergeUsed(prev.used || [], usedResults, now) : prev.used || [];
+
   const status = Object.fromEntries(Object.entries(results).map(([k, r]) => [k, { ok: r.ok, count: r.deals.length }]));
+  if (usedResults) for (const [k, r] of Object.entries(usedResults)) status[k] = { ok: r.ok, count: r.deals.length, used: true };
   if (hist) status.historico = { ok: true, count: removedInflated };
   return {
     prevById,
@@ -1182,6 +1190,7 @@ function build(prev, results, now, { hist, ext } = {}) {
       radar,
       coupons,
       streaming,
+      used,
     },
   };
 }
@@ -1218,7 +1227,8 @@ async function main() {
     st = await loadState(STATE_FILE);
     applyState(st, MEM());
   }
-  const hx = () => (HIST ? { hist: HIST, ext: EXT } : {});
+  let usedResults = null;
+  const hx = () => ({ ...(HIST ? { hist: HIST, ext: EXT } : {}), ...(usedResults ? { used: usedResults } : {}) });
   const prev = await loadPrevious();
   const now = new Date().toISOString();
   const results = {};
@@ -1271,6 +1281,18 @@ async function main() {
   } catch (e) {
     log('histórico não foi gravado', e.message); // a coleta segue mesmo assim
   }
+  // Usados (OLX e Enjoei): depois do histórico gravado, para comparar com o preço de novo de hoje.
+  // Sem histórico (versão online sem HISTORY) não há com o que comparar.
+  if (HIST && !process.env.SKIP_USED) {
+    try {
+      usedResults = await collectUsed({
+        browserHtml, get, log, sleep, hist: HIST, today: dayOf(now), prev: prev.used || [], skipBrowser: !!process.env.SKIP_BROWSER,
+      });
+      await partial();
+    } catch (e) {
+      log('usados falharam', e.message);
+    }
+  }
   const { payload, prevById, prevCoupons, prevStreaming } = build(prev, results, now, hx());
   const { deals, radar, coupons } = payload;
   const newDeals = deals.filter((d) => !prevById.has(d.id));
@@ -1281,7 +1303,7 @@ async function main() {
   if (st) await saveJson(STATE_FILE, captureState(await loadState(STATE_FILE), MEM(), now, KEEP_HOURS));
   await save(payload);
   log(
-    `total: ${deals.length} ofertas 50%+ (${newDeals.length} novas), ${radar.length} no radar, ${coupons.length} cupons, ${payload.streaming.length} streamings` +
+    `total: ${deals.length} ofertas 50%+ (${newDeals.length} novas), ${radar.length} no radar, ${coupons.length} cupons, ${payload.streaming.length} streamings, ${payload.used.length} usados` +
       ` · expirados nesta rodada: ${EXPIRED_IDS.size} ofertas, ${EXPIRED_CODES.size} códigos` +
       (HIST ? ` · ${payload.removedInflated} removidas por preço inflado` : '')
   );
