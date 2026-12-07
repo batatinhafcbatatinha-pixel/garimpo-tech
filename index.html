@@ -54,6 +54,7 @@
   <div class="views wrap" role="tablist" aria-label="O que mostrar">
     <button role="tab" data-view="deals" aria-selected="true"><b>50%+ OFF</b><span>desconto comprovado</span><small id="vDeals">0</small></button>
     <button role="tab" data-view="radar" aria-selected="false"><b>Radar de cupons</b><span>posts do Telegram e Promobit</span><small id="vRadar">0</small></button>
+    <button role="tab" data-view="used" aria-selected="false"><b>Usados</b><span>OLX e Enjoei, bom estado</span><small id="vUsed">0</small></button>
     <button role="tab" data-view="coupons" aria-selected="false"><b>Cupons de loja</b><span>ML, Amazon, Shopee, Magalu…</span><small id="vCoupons">0</small></button>
     <button role="tab" data-view="streaming" aria-selected="false"><b>Streamings</b><span>Netflix, Disney+, Max, Spotify…</span><small id="vStreaming">0</small></button>
   </div>
@@ -98,7 +99,7 @@
         <h3>Marcas</h3>
         <div class="chips" id="brandChips"></div>
       </section>
-      <p class="fnote">Marcas genéricas e de baixa qualidade (Duex, Positivo, Multilaser, Afox…) são descartadas na coleta. Usados, recondicionados e open box também.</p>
+      <p class="fnote">Marcas genéricas e de baixa qualidade (Duex, Positivo, Multilaser, Afox…) são descartadas na coleta. Usados, recondicionados e open box também, fora da aba Usados.</p>
     </aside>
 
     <section class="results">
@@ -128,7 +129,7 @@
         <button class="btn" id="emptyClear">Limpar filtros</button>
       </div>
       <footer class="foot">
-        <p>Dados coletados automaticamente a cada ~30 min: KaBuM, Pichau, Terabyte, Amazon e Pato Loco direto das lojas; Mercado Livre, Shopee, AliExpress, Magalu e cupons pelo Promobit e por canais públicos do Telegram (<span id="tgList">@pcdofafapromo, @ofertasbenevides, @ofertasdecomputador, @ofertasportateis</span>). O desconto é calculado sobre o preço “de” anunciado pela loja — confira sempre na página antes de comprar.</p>
+        <p>Dados coletados automaticamente a cada ~30 min: KaBuM, Pichau, Terabyte, Amazon e Pato Loco direto das lojas; Mercado Livre, Shopee, AliExpress, Magalu e cupons pelo Promobit e por canais públicos do Telegram (<span id="tgList">@pcdofafapromo, @ofertasbenevides, @ofertasdecomputador, @ofertasportateis</span>). O desconto é calculado sobre o preço “de” anunciado pela loja — confira sempre na página antes de comprar. Usados: OLX e Enjoei, comparados com o preço de novo do nosso histórico.</p>
         <p id="sourceStatus"></p>
       </footer>
     </section>
@@ -194,7 +195,7 @@
   <template id="cardTpl">
     <article class="card">
       <a class="card__img" target="_blank" rel="noopener sponsored">
-        <img loading="lazy" decoding="async" alt="" />
+        <img loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" />
         <span class="badge"></span>
         <span class="fresh" hidden>novo</span>
       </a>
@@ -202,6 +203,7 @@
         <div class="card__meta"><span class="store"></span><span class="brand"></span><time></time></div>
         <h3 class="card__title"><a target="_blank" rel="noopener sponsored"></a></h3>
         <ul class="specs"></ul>
+        <ul class="usedinfo" hidden></ul>
         <div class="card__price">
           <s class="old"></s>
           <strong class="now"></strong>
