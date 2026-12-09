@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { recordPrice, addDays } from '../scraper/history.mjs';
 import {
   looksBroken, olxConditionOk, looseKey, indexHistory, newPriceRef, judge, judgeAll, usedMarket,
-  parseOlxAds, olxItem, olxReject, enjoeiItem, mergeUsed,
+  parseOlxAds, olxItem, olxReject, enjoeiItem, mergeUsed, enjoeiRating, enjoeiDetails,
 } from '../scraper/used.mjs';
 import { detectCategory, detectBrand, extractSpecs } from '../scraper/classify.mjs';
 
@@ -142,4 +142,26 @@ test('mergeUsed: fonte que funcionou manda; fonte fora do ar mantém os anterior
   const out = mergeUsed(prev, { olx: { ok: true, deals: [{ id: 'olx-2', store: 'olx', discount: 50 }] }, enjoei: { ok: false, deals: [] } }, now);
   assert.deepEqual(out.map((d) => d.id), ['olx-2', 'ej-1']);
   assert.equal(out[0].firstSeen, now);
+});
+
+test('enjoeiRating: lê a nota e trata o 204 (sem avaliação)', () => {
+  assert.deepEqual(enjoeiRating(''), { rating: null, reviews: 0 });
+  assert.deepEqual(enjoeiRating('{"ratings":{"score":4.7,"total":18}}'), { rating: 4.7, reviews: 18 });
+  assert.deepEqual(enjoeiRating({ ratings: { score: 0, total: 0 } }), { rating: null, reviews: 0 });
+});
+
+test('enjoeiDetails: vendedor sem avaliação ou com nota baixa fica de fora', async () => {
+  const summary = { 1: '', 2: '{"ratings":{"score":3.7,"total":3}}', 3: '{"ratings":{"score":5,"total":1}}', 4: '{"ratings":{"score":4.8,"total":12}}' };
+  const get = async (url) => {
+    const pid = url.match(/products\/(\d+)/)?.[1];
+    if (pid) return { description: 'ok', seller_id: pid };
+    if (url.includes('store_stats')) return { counters: { sold_products: 9 } };
+    return summary[url.match(/stores\/(\d+)\/reviews/)[1]];
+  };
+  const deals = [1, 2, 3, 4].map((n) => ({ id: `ej-${n}`, seller: { name: 'x', path: null } }));
+  const why = {};
+  const out = await enjoeiDetails(deals, { get, sleep: async () => {}, log: () => {}, why });
+  assert.deepEqual(out.map((d) => d.id), ['ej-4']);
+  assert.deepEqual(out[0].seller, { name: 'x', path: null, sales: 9, rating: 4.8, reviews: 12 });
+  assert.equal(why['vendedor sem avaliação boa'], 3);
 });

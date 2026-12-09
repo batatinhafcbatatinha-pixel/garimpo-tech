@@ -77,7 +77,7 @@ The **Usados** (Used) tab shows only what is worth buying used:
 - **Inflated "new" price:** discontinued parts are sometimes only sold "new" on marketplaces at absurd prices. If the new price is more than 2.5× the used median, it is ignored. In that case, and when the model has no new price, the comparison is against the other used listings: at most 80% of their median (`USED_VS_USED`), with at least 3 listings (`USED_MARKET_MIN`). The card says which reference was used.
 - **Scams:** below 40% of the used median (or 25% of the new price, when there are no used listings to compare) is discarded.
 - **Condition:** on OLX, only "Novo", "Usado - Excelente" or "Usado - Bom". Everywhere, listings that mention defects, damage, burnt, "for parts", cracked screen, mining, "read the description"… in the title or, on Enjoei, in the description are dropped. "No defects" and "never mined" pass.
-- **Seller:** on OLX, rating 4.5 or higher (`OLX_MIN_RATING`; no rating means out). On Enjoei, only sellers with Enjoei's own experienced-seller badge and at least 5 sales (`ENJOEI_MIN_SALES`).
+- **Seller:** on OLX, rating 4.5 or higher (`OLX_MIN_RATING`; no rating means out). On Enjoei, only sellers with Enjoei's own experienced-seller badge with at least 5 sales (`ENJOEI_MIN_SALES`) and a rating of 4.5 or higher over at least 3 reviews (`ENJOEI_MIN_RATING`, `ENJOEI_MIN_REVIEWS`; no reviews means out).
 
 OLX is read with headless Chrome (like Pichau), so it only works on the PC. Enjoei uses the public search and also works online. Mercado Livre is left out: it refuses even the automated browser. A listing that disappears from search leaves the list. If a platform is down, the previous ones stay for up to 72 h.
 

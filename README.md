@@ -78,7 +78,7 @@ A aba **Usados** mostra só o que vale a pena comprar usado:
 - **"Novo" inflado:** peça descontinuada às vezes só aparece "nova" em marketplace, por um preço absurdo. Se o preço de novo passa de 2,5× a mediana dos usados, ele é ignorado. Nesse caso, e quando o modelo não tem preço de novo, a comparação é com os outros usados: até 80% da mediana deles (`USED_VS_USED`), com pelo menos 3 anúncios (`USED_MARKET_MIN`). O card diz qual referência foi usada.
 - **Golpe:** menos de 40% da mediana dos outros usados (ou de 25% do novo, sem usados para comparar) é descartado.
 - **Estado:** na OLX, só a condição "Novo", "Usado - Excelente" ou "Usado - Bom". Em todas, sai o que fala em defeito, avaria, queimada, "para peças", tela trincada, mineração, "leia a descrição"… no título ou, no Enjoei, na descrição. "Sem defeito" e "nunca minerou" passam.
-- **Vendedor:** na OLX, nota 4,5 ou mais (`OLX_MIN_RATING`; sem nota fica de fora). No Enjoei, só vendedores com o selo de experientes do próprio Enjoei e com pelo menos 5 vendas (`ENJOEI_MIN_SALES`).
+- **Vendedor:** na OLX, nota 4,5 ou mais (`OLX_MIN_RATING`; sem nota fica de fora). No Enjoei, só vendedores com o selo de experientes do próprio Enjoei com pelo menos 5 vendas (`ENJOEI_MIN_SALES`) e nota 4,5 ou mais em pelo menos 3 avaliações (`ENJOEI_MIN_RATING`, `ENJOEI_MIN_REVIEWS`; sem avaliação fica de fora).
 
 A OLX é lida pelo Chrome headless (como a Pichau), então só funciona no PC. O Enjoei usa a busca pública e funciona também online. O Mercado Livre ficou de fora: ele recusa até o navegador automatizado. Anúncio que sumiu da busca sai da lista. Se a plataforma estiver fora do ar, os anteriores ficam por até 72 h.
 

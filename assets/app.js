@@ -499,7 +499,8 @@ function usedCard(d, el) {
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   if (d.condition) li('cond', esc(d.condition.replace(/^Usado - /, 'Usado, ').toLowerCase().replace(/^./, (c) => c.toUpperCase())));
   const s = d.seller || {};
-  if (s.rating != null) li('star', `${s.rating.toFixed(1).replace('.', ',')}${s.name ? ` · ${esc(s.name)}` : ''}`, '', 'Nota do vendedor na OLX (0 a 5)');
+  if (s.rating != null && s.reviews) li('star', `${s.rating.toFixed(1).replace('.', ',')} (${s.reviews} ${s.reviews === 1 ? 'avaliação' : 'avaliações'})${s.name ? ` · ${esc(s.name)}` : ''}`, '', `Nota do vendedor no Enjoei (0 a 5)${s.sales != null ? `, ${s.sales} vendas` : ''}`);
+  else if (s.rating != null) li('star', `${s.rating.toFixed(1).replace('.', ',')}${s.name ? ` · ${esc(s.name)}` : ''}`, '', 'Nota do vendedor na OLX (0 a 5)');
   else if (s.sales != null) li('star', `${s.sales} vendas${s.name ? ` · ${esc(s.name)}` : ''}`, '', 'Vendas do vendedor no Enjoei (vendedor experiente)');
   const ship = { free: 'Frete grátis', platform: d.store === 'olx' ? 'Envio pela OLX' : 'Envio pelo Enjoei', local: 'Combinar entrega' }[d.shipping];
   if (ship) li('truck', ship, d.shipping === 'free' ? 'is-free' : '');
