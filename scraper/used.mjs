@@ -17,6 +17,9 @@ export const USED_MAX_RATIO = +(process.env.USED_MAX_RATIO || 0.7);
 export const USED_MIN_RATIO = +(process.env.USED_MIN_RATIO || 0.25);
 export const OLX_MIN_RATING = +(process.env.OLX_MIN_RATING || 4.5);
 export const ENJOEI_MIN_SALES = +(process.env.ENJOEI_MIN_SALES || 5);
+// Enjoei: nota mínima (0 a 5) e quantas avaliações, no mínimo, ela precisa ter. Sem avaliação = fora.
+export const ENJOEI_MIN_RATING = +(process.env.ENJOEI_MIN_RATING || 4.5);
+export const ENJOEI_MIN_REVIEWS = +(process.env.ENJOEI_MIN_REVIEWS || 3);
 // anúncio usado fica no site até sumir da busca ou passar disso
 // dias de preço de novo exigidos (o preço de novo de hoje já é uma referência honesta para um usado)
 export const USED_MIN_DAYS = +(process.env.USED_MIN_DAYS || 1);
@@ -396,7 +399,14 @@ export async function enjoei({ log, sleep }) {
   return { pool: [...pool.values()], items: [...pool.values()], ok: ok > 0, seen, why };
 }
 
-// Só para os que passaram no preço: descrição (tem defeito?), vendas do vendedor e cidade.
+// Resumo das avaliações do vendedor no Enjoei: { score, total }. A API responde 204 (sem corpo)
+// quando a loja não tem nenhuma avaliação.
+export function enjoeiRating(body) {
+  const r = (typeof body === 'string' ? (body.trim() ? JSON.parse(body) : null) : body)?.ratings;
+  return { rating: r?.total > 0 ? +r.score : null, reviews: +r?.total || 0 };
+}
+
+// Só para os que passaram no preço: descrição (tem defeito?), vendas e avaliações do vendedor e cidade.
 // Guardado entre coletas (prev): não muda a cada 15 min.
 export async function enjoeiDetails(deals, { get, sleep, log, prev = new Map(), why = {} }) {
   const out = [];
@@ -405,14 +415,20 @@ export async function enjoeiDetails(deals, { get, sleep, log, prev = new Map(), 
     const p = prev.get(d.id);
     try {
       let desc = p?.desc ?? null, sales = p?.seller?.sales ?? null, location = p?.location ?? null;
-      if (desc == null || sales == null) {
+      let rating = p?.seller?.rating ?? null, reviews = p?.seller?.reviews ?? null;
+      if (desc == null || sales == null || reviews == null) {
         const pj = await get(`https://pages.enjoei.com.br/products/${d.id.slice(3)}/v2.json`, J);
         desc = String(pj.description || '').slice(0, 600);
         const sid = pj.seller_id || pj.store_ids?.details;
         sales = 0;
+        rating = null;
+        reviews = 0;
         if (sid) {
           const st = await get(`https://www.enjoei.com.br/api/v3/stores/${sid}/store_stats`, J);
           sales = +st?.counters?.sold_products || 0;
+          // texto, não json: sem avaliação a resposta é 204 sem corpo
+          const rv = await get(`https://www.enjoei.com.br/api/seller_rating/stores/${sid}/reviews/summary`, { headers: J.headers });
+          ({ rating, reviews } = enjoeiRating(rv));
         }
         if (d.seller.path) {
           const sj = await get(`https://pages.enjoei.com.br/stores/${d.seller.path}/v2.json`, J).catch(() => null);
@@ -429,7 +445,11 @@ export async function enjoeiDetails(deals, { get, sleep, log, prev = new Map(), 
         why['vendedor com poucas vendas'] = (why['vendedor com poucas vendas'] || 0) + 1;
         continue;
       }
-      out.push({ ...d, desc, location, seller: { ...d.seller, sales } });
+      if (!(reviews >= ENJOEI_MIN_REVIEWS && rating >= ENJOEI_MIN_RATING)) {
+        why['vendedor sem avaliação boa'] = (why['vendedor sem avaliação boa'] || 0) + 1;
+        continue;
+      }
+      out.push({ ...d, desc, location, seller: { ...d.seller, sales, rating, reviews } });
     } catch (e) {
       log('enjoei detalhe', d.id, e.message);
     }
