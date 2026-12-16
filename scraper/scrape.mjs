@@ -18,7 +18,7 @@ import { detectCategory, detectBrand, extractSpecs, isNew, strip, moboSlotsFromS
 import { verify, checkRadar, recordPrice, prune, loadJson, saveJson, dayOf } from './history.mjs';
 import { loadState, applyState, captureState } from './state.mjs';
 import { enrichExternal } from './external.mjs';
-import { collectUsed, mergeUsed } from './used.mjs';
+import { collectUsed, fetchUsed, mergeUsed } from './used.mjs';
 
 const MIN_DISCOUNT = +(process.env.MIN_DISCOUNT || 50);
 const KEEP_HOURS = +(process.env.KEEP_HOURS || 72);
@@ -1261,6 +1261,11 @@ async function main() {
     })
   );
 
+  // Used listings (OLX and Enjoei): the searches don't depend on the price history, so they start here and run
+  // alongside the motherboard sheets and Zoom/Buscapé lookups (other sites). Judging waits for the saved history below.
+  // Without history (online build without HISTORY) there is nothing to compare against.
+  const usedOn = !!HIST && !process.env.SKIP_USED;
+  const usedFetch = usedOn ? fetchUsed({ browserHtml, log, sleep, skipBrowser: !!process.env.SKIP_BROWSER }) : null;
   try {
     await enrichMobos(results, prev);
   } catch (e) {
@@ -1281,12 +1286,11 @@ async function main() {
   } catch (e) {
     log('histórico não foi gravado', e.message); // a coleta segue mesmo assim
   }
-  // Usados (OLX e Enjoei): depois do histórico gravado, para comparar com o preço de novo de hoje.
-  // Sem histórico (versão online sem HISTORY) não há com o que comparar.
-  if (HIST && !process.env.SKIP_USED) {
+  // Used listings: judged after the history is saved, to compare with today's new price.
+  if (usedOn) {
     try {
       usedResults = await collectUsed({
-        browserHtml, get, log, sleep, hist: HIST, today: dayOf(now), prev: prev.used || [], skipBrowser: !!process.env.SKIP_BROWSER,
+        browserHtml, get, log, sleep, hist: HIST, today: dayOf(now), prev: prev.used || [], fetched: usedFetch,
       });
       await partial();
     } catch (e) {

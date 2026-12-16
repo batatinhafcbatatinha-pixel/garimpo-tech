@@ -457,15 +457,23 @@ export async function enjoeiDetails(deals, { get, sleep, log, prev = new Map(), 
   return out;
 }
 
+// Runs the OLX and Enjoei searches. Independent of the price history, so the collector can start it early
+// (in parallel with the Zoom/Buscapé lookups) and judge later. Never rejects.
+export function fetchUsed({ browserHtml, log, sleep, skipBrowser = false }) {
+  const empty = () => ({ pool: [], items: [], ok: false, seen: 0, why: {} });
+  return Promise.all([
+    skipBrowser ? empty() : olx({ browserHtml, log }).catch((err) => (log('olx falhou', err.message), empty())),
+    enjoei({ log, sleep }).catch((err) => (log('enjoei falhou', err.message), empty())),
+  ]);
+}
+
 // Coleta completa de usados: lê as plataformas, compara cada candidato com o histórico de novo e com
 // a mediana dos usados de todas as plataformas juntas, e confere os detalhes do Enjoei.
-export async function collectUsed({ browserHtml, get, log, sleep, hist, today, prev = [], skipBrowser = false }) {
+// `fetched`: a fetchUsed() promise already started by the caller (skips the searches here).
+export async function collectUsed({ browserHtml, get, log, sleep, hist, today, prev = [], skipBrowser = false, fetched }) {
+  const [o, e] = await (fetched || fetchUsed({ browserHtml, log, sleep, skipBrowser }));
   const idx = indexHistory(hist);
   const prevById = new Map(prev.map((d) => [d.id, d]));
-  const [o, e] = await Promise.all([
-    skipBrowser ? { pool: [], items: [], ok: false, seen: 0, why: {} } : olx({ browserHtml, log }).catch((err) => (log('olx falhou', err.message), { pool: [], items: [], ok: false, seen: 0, why: {} })),
-    enjoei({ log, sleep }).catch((err) => (log('enjoei falhou', err.message), { pool: [], items: [], ok: false, seen: 0, why: {} })),
-  ]);
   const pool = [...o.pool, ...e.pool];
   const jo = judgeAll(o.items, pool, hist, idx, today);
   const je = judgeAll(e.items, pool, hist, idx, today);
