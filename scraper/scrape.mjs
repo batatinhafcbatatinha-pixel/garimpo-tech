@@ -5,7 +5,7 @@
 //   deals   — ofertas com >= MIN_DISCOUNT comprovado, só novos, só marcas boas
 //   radar   — posts de cupom em hardware sem como comprovar os 50% (últimas RADAR_HOURS)
 //   coupons — cupons gerais de loja (ex.: "R$ 250 OFF acima de R$ 999")
-//   streaming — promoções de assinatura (Netflix, Disney+, Max, Spotify...), das últimas STREAMING_HOURS
+//   streaming — promoções de assinaturas de jogos, IA, software e streaming, das últimas STREAMING_HOURS
 //   used    — usados da OLX e do Enjoei que valem a pena contra o preço de novo (scraper/used.mjs)
 
 import { writeFile, readFile, mkdir, rename } from 'node:fs/promises';
@@ -14,7 +14,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { detectCategory, detectBrand, extractSpecs, isNew, strip, moboSlotsFromSpec, modelKey, detectStreaming, streamingPeriod, streamingDuration } from './classify.mjs';
+import { detectCategory, detectBrand, extractSpecs, isNew, strip, moboSlotsFromSpec, modelKey, subscriptionGroup, detectStreaming, streamingPeriod, streamingDuration } from './classify.mjs';
 import { verify, checkRadar, recordPrice, prune, loadJson, saveJson, dayOf } from './history.mjs';
 import { loadState, applyState, captureState } from './state.mjs';
 import { enrichExternal } from './external.mjs';
@@ -208,8 +208,10 @@ const EXPIRED_CODES = new Set(); // códigos de cupom esgotados
 const EXPIRED_WORDS = /\b(esgotad[oa]s?|esgotou|encerrad[oa]s?|encerrou|expirad[oa]s?|expirou|acabou|finalizad[oa]|indispon[ií]vel)\b/i;
 const NOT_A_CODE = /^(ESGOTOU|ESGOTADO|ESGOTADA|ENCERRADO|ENCERRADA|EXPIRADO|ACABOU|CUPOM|CUPONS|OFERTA|PROMO|GALERA|LINK|BLACK|FRIDAY)$/;
 
-function fromPromobitOffer(o) {
+export function fromPromobitOffer(o) {
   if (!o) return null;
+  // As ofertas recentes também aparecem nas páginas de assinatura.
+  if (o.offerStatusName === 'RECENTS' && fromPromobitStreaming(o)) return null;
   if (o.offerStatusName && !/APPROVED/i.test(o.offerStatusName)) {
     EXPIRED_IDS.add(`pb-${o.offerId}`);
     return null;
@@ -243,16 +245,17 @@ function fromPromobitOffer(o) {
 function fromPromobitStreaming(o) {
   const title = (o.offerTitle || '').trim();
   if (!title || detectCategory(title)) return false;
-  const service = detectStreaming(`${title} ${o.storeName || ''}`);
+  const service = detectStreaming(title) || detectStreaming([title, o.storeName].join(' '));
   if (!service) return false;
   const price = +o.offerPrice;
+  // Promobit também usa 0,01 como marcador para cupons sem preço.
+  if (!Number.isFinite(price) || price < 0 || (price <= 0.01 && !FREE_PLAN.test(strip(title)))) return false;
   const oldPrice = +o.offerOldPrice;
   const coupon = typeof o.offerCoupon === 'string' && o.offerCoupon.length < 40 ? o.offerCoupon.trim() : null;
   addStreaming({
     id: `pb-${o.offerId}`,
     service,
     title,
-    // R$ 0,01 é como o Promobit marca "grátis"
     price: price > 0.01 ? price : 0,
     oldPrice: oldPrice > price ? oldPrice : null,
     period: streamingPeriod(title, title.search(/R\$/)),
@@ -279,7 +282,14 @@ async function promobit() {
     ['/promocoes/tv-lg/s/', 1],
     ['/promocoes/tv-sony/s/', 1],
     ['/promocoes/tv-tcl/s/', 1],
-    // streaming: planos de assinatura aparecem nessas
+    // Assinaturas de jogos, software, IA e streaming.
+    ['/promocoes/games/', 2],
+    ['/promocoes/xbox-series/s/', 1],
+    ['/promocoes/jogos-de-pc/s/', 1],
+    ['/promocoes/aplicativos-e-software/', 4],
+    ['/promocoes/programas-windows/s/', 1],
+    ['/promocoes/loja/microsoft/', 1],
+    ['/promocoes/loja/nuuvem/', 1],
     ['/promocoes/filmes-musica-e-seriados/', 2],
     ['/promocoes/loja/melhor-plano/', 1],
     ['/promocoes/loja/globoplay/', 0],
@@ -546,11 +556,14 @@ function addCoupon(c) {
   if (!ex || (c.postedAt || '') > (ex.postedAt || '')) COUPONS.set(key, { ...c, code: c.code.toUpperCase(), id: key });
 }
 
-// ------------------------------------------------------------------ promoções de streaming
+// ------------------------------------------------------------------ promoções de assinaturas
+const FREE_PLAN = /\b(?:gratis|gratuit[oa]s?|free|100% off)\b/;
+// Mantém a chave das versões anteriores e o tópico ntfy já assinado.
 const STREAMING = new Map();
 function addStreaming(s) {
   if (!s.service || !s.title || !(s.price >= 0)) return;
   const discount = s.oldPrice > s.price ? Math.round((1 - s.price / s.oldPrice) * 100) : null;
+  if (s.price > 0 && (s.period === s.duration || (s.period === 'ano' && s.duration === '12 meses'))) s.duration = null;
   const ex = STREAMING.get(s.id);
   if (!ex || (s.postedAt || '') >= (ex.postedAt || '')) STREAMING.set(s.id, { ...s, title: s.title.replace(/\s+/g, ' ').trim(), price: round2(s.price), discount });
 }
@@ -613,15 +626,15 @@ function parseTelegramPost(text, meta) {
   // Promoção de assinatura: "Disney+ Padrão Anual por R$ 33,99/mês — link"
   if (!lines.slice(0, 5).some((l) => detectCategory(unTag(l)))) {
     // o serviço tem de estar no começo do post (rodapé "teste o Prime grátis" não conta)
-    const service = detectStreaming(lines.slice(0, 3).join('\n'));
+    const intro = lines.slice(0, 3).join('\n').replace(/https?:\/\/\S+/g, '');
+    const service = detectStreaming(intro);
     if (service) {
-      const link = [...text.matchAll(/https?:\/\/[^\s<>"']+/g)].map((m) => m[0]).find((u) => !SKIP_LINK.test(u));
       // preço: o do "por R$ X" (o primeiro R$ pode ser o "de")
       const pm = /\bpor\s*:?\s*R\$\s*\d/i.exec(text);
-      const pi = pm ? pm.index + pm[0].indexOf('R$') : text.search(/R\$\s*\d/);
-      const free = /gr[aá]tis|\bfree\b/i.test(text);
-      if (link && (pi >= 0 || free)) {
-        const raw = pi >= 0 ? /R\$\s*([\d.]+(?:,\d{2})?)/.exec(text.slice(pi))[1] : null;
+      const pi = pm ? pm.index + pm[0].search(/R\$/i) : text.search(/R\$\s*\d/i);
+      const free = FREE_PLAN.test(strip(intro));
+      if (url && (pi >= 0 || free)) {
+        const raw = pi >= 0 ? /R\$\s*([\d.]+(?:,\d{2})?)/i.exec(text.slice(pi))[1] : null;
         const om = /\b(?:de|era)\s*:?\s*R\$\s*([\d.]+(?:,\d{2})?)\s*(?:por|→|->)/i.exec(text);
         const cm = COUPON_RE.exec(text);
         addStreaming({
@@ -633,7 +646,7 @@ function parseTelegramPost(text, meta) {
           period: streamingPeriod(text, pi),
           duration: streamingDuration(text),
           coupon: cm && !NOT_CODE.test(cm[1]) ? cm[1] : null,
-          url: link,
+          url,
           image: meta.image,
           postedAt: meta.postedAt,
           via: `@${meta.channel}`,
@@ -945,7 +958,7 @@ async function notify(newDeals, newRadar, newCoupons, topic = NTFY_TOPIC, newStr
     await ntfy(`${topic}-streaming`, {
       title: `${x.service}: ${x.price > 0 ? `R$ ${money(x.price)}${per}` : `grátis${x.duration ? ` por ${x.duration}` : ''}`}`,
       body: `${x.title}${x.coupon ? ` • cupom ${x.coupon}` : ''}${x.via ? ` • ${x.via}` : ''}`,
-      tags: 'tv,streaming',
+      tags: 'assinaturas',
       click: x.url,
     });
   }
@@ -1157,13 +1170,13 @@ function build(prev, results, now, { hist, ext, used: usedResults } = {}) {
   const mergedS = new Map(prevStreaming);
   for (const [k, s] of STREAMING) mergedS.set(k, { ...s, firstSeen: prevStreaming.get(k)?.firstSeen || now });
   // a mesma promoção postada em vários canais: fica a primeira
-  const streamKey = (s) => `${s.service}|${Math.round(s.price * 100)}|${strip(s.title).replace(/[^a-z0-9 ]/g, '').slice(0, 40)}`;
+  const streamKey = (s) => `${s.service}|${s.period || ''}|${s.duration || ''}|${Math.round(s.price * 100)}|${strip(s.title).replace(/[^a-z0-9 ]/g, '').slice(0, 40)}`;
   const streamUniq = new Map();
   for (const s of [...mergedS.values()]
     .filter((s) => !EXPIRED_IDS.has(s.id) && !(s.coupon && EXPIRED_CODES.has(s.coupon.toUpperCase())))
     .filter((s) => Date.parse(s.postedAt || s.firstSeen || now) >= streamCut)
     .sort((a, b) => (a.postedAt || a.firstSeen).localeCompare(b.postedAt || b.firstSeen)))
-    if (!streamUniq.has(streamKey(s))) streamUniq.set(streamKey(s), s);
+    if (!streamUniq.has(streamKey(s))) streamUniq.set(streamKey(s), { ...s, group: subscriptionGroup(s.service) });
   const streaming = [...streamUniq.values()].sort((a, b) => (b.postedAt || b.firstSeen).localeCompare(a.postedAt || a.firstSeen));
 
   // usados: os desta coleta (quando já rodou) junto com os anteriores; antes disso, os da coleta anterior
@@ -1303,7 +1316,7 @@ async function main() {
   if (st) await saveJson(STATE_FILE, captureState(await loadState(STATE_FILE), MEM(), now, KEEP_HOURS));
   await save(payload);
   log(
-    `total: ${deals.length} ofertas 50%+ (${newDeals.length} novas), ${radar.length} no radar, ${coupons.length} cupons, ${payload.streaming.length} streamings, ${payload.used.length} usados` +
+    `total: ${deals.length} ofertas 50%+ (${newDeals.length} novas), ${radar.length} no radar, ${coupons.length} cupons, ${payload.streaming.length} assinaturas, ${payload.used.length} usados` +
       ` · expirados nesta rodada: ${EXPIRED_IDS.size} ofertas, ${EXPIRED_CODES.size} códigos` +
       (HIST ? ` · ${payload.removedInflated} removidas por preço inflado` : '')
   );

@@ -193,7 +193,7 @@ export function detectCategory(title, menuHint = '') {
     (/^console\b/.test(t0) ||
       /^(sony )?(playstation 5|ps5)( pro| slim| digital| edicao)?\b/.test(t0) ||
       /^(microsoft )?xbox series [xs]\b/.test(t0) ||
-      /^(nintendo )?switch (2|oled|lite)\b|^nintendo switch\b/.test(t0) ||
+      /^(nintendo )?switch (2|oled|lite)\b|^nintendo switch\b(?! online\b)/.test(t0) ||
       /^(valve )?steam deck\b|^(asus )?rog (xbox )?ally\b|^(lenovo )?legion go\b/.test(t0))
   )
     return 'console';
@@ -221,45 +221,133 @@ function isTv(t, t0) {
   return /^(smart ?tv|tv|televisor|televisao|samsung|lg|sony|tcl|bravia)\b/.test(t0);
 }
 
-// ---------- Streaming ----------
-// Promoção de assinatura (Netflix, Disney+, Max...). Devolve o serviço, ou null quando o texto não é
-// de streaming (ou é de um produto físico: CD, Blu-ray, Fire TV Stick...).
-const STREAMING = [
-  ['Netflix', /\bnetflix\b/],
-  ['Disney+', /\bdisney ?(\+|plus)/],
-  ['Max', /\bhbo max\b|\b(plano|assinatura( do)?) max\b|\bmax (basico|standard|platinum|com anuncios|anual|mensal)\b/],
-  ['Prime Video', /\bprime video\b|\bamazon prime\b(?! day)/],
-  ['Globoplay', /\bgloboplay\b/],
-  ['Paramount+', /\bparamount ?(\+|plus)/],
-  ['Apple TV+', /\bapple tv ?(\+|plus)/],
-  ['Apple Music', /\bapple music\b/],
-  ['Crunchyroll', /\bcrunchyroll\b/],
-  ['Spotify', /\bspotify\b/],
-  ['YouTube Premium', /\byoutube (premium|music)\b/],
-  ['Deezer', /\bdeezer\b/],
-  ['Amazon Music', /\bamazon music\b/],
-  ['Tidal', /\btidal\b/],
-  ['Mubi', /\bmubi\b/],
-  ['Telecine', /\btelecine\b/],
-  ['Premiere', /\bpremiere (fc|play)?\b.*\b(assinatura|plano|mes)\b/],
-  ['DAZN', /\bdazn\b/],
-  ['Discovery+', /\bdiscovery ?(\+|plus)/],
-  ['UOL Play', /\buol play\b/],
-];
-const SUB_WORDS = /\b(assinatura|assine|assinar|planos?|mensal|anual|mes|meses|ano|gift ?card|cartao( de)? presente|vale[- ]presente|trial|gratis|teste|padrao|basico)\b|(\d|\/) ?mes\b/;
-const PHYSICAL = /\b(cd|dvd|blu-?ray|vinil|vinis|lp|box|funko|camiseta|caneca|livro|hq|colecao|collection|steelbook|boneco|pelucia|soundtrack|stick|chromecast|fire tv|smart tv|controle|echo|kindle|alexa|caixa de som|fone|headset)\b/;
+// A chave "streaming" continua sendo lida por versões anteriores do site e do app.
+// Cada grupo aceita novas marcas sem alterar os filtros da interface.
+const SUBSCRIPTIONS = {
+  games: [
+    ['Xbox Game Pass', /\b(?:xbox |pc )?game ?pass\b/],
+    ['EA Play', /\bea play\b/],
+    ['GTA+', /\bgta\s*(?:\+(?!\s*(?:online|gta)\b)|plus\b)/],
+    ['PlayStation Plus', /\b(?:playstation|ps) ?(?:plus\b|\+)/],
+    ['Nintendo Switch Online', /\b(?:nintendo )?switch online\b/],
+    ['Ubisoft+', /\b(?:ubisoft|uplay) ?(?:\+|plus\b)/],
+    ['GeForce NOW', /\bgeforce now\b/],
+    ['Google Play Pass', /\b(?:google )?play pass\b/],
+    ['Apple Arcade', /\bapple arcade\b/],
+    ['Humble Choice', /\bhumble choice\b/],
+    ['Fortnite Crew', /\b(?:clube fortnite|fortnite crew)\b/],
+    ['Discord Nitro', /\bdiscord nitro\b/],
+    ['Amazon Luna', /\bamazon luna\b/],
+    ['Xbox Live Gold', /\bxbox live gold\b/],
+    ['Prime Gaming', /\bprime gaming\b/],
+    ['Twitch Turbo', /\btwitch turbo\b/],
+    ['Roblox Premium', /\broblox premium\b/],
+    ['Minecraft Realms', /\bminecraft realms\b/],
+    ['World of Warcraft', /\b(?:world of warcraft|wow)\b.*\b(?:tempo de jogo|assinatura|mensalidade|dias)\b/],
+    ['Boosteroid', /\bboosteroid\b/],
+  ],
+  ai: [
+    ['ChatGPT', /\b(?:chat ?gpt|openai (?:plus|pro|go|business|team))\b/],
+    ['Claude', /\b(?:anthropic )?claude\b/],
+    ['Google AI', /\b(?:google (?:ai|ia) (?:plus|pro|ultra)|gemini|google one ai premium)\b/],
+    ['Perplexity', /\bperplexity\b/],
+    ['GitHub Copilot', /\bgithub copilot\b/],
+    ['Microsoft Copilot', /\b(?:microsoft copilot|copilot pro)\b/],
+    ['Cursor', /\bcursor (?:ai|pro|ultra|teams)\b/],
+    ['Midjourney', /\bmidjourney\b/],
+    ['Grok', /\b(?:super ?grok|grok)\b/],
+    ['Poe', /\bpoe (?:ai|premium|pro)\b/],
+    ['Manus', /\bmanus (?:ai|plus|pro)\b/],
+    ['Krea', /\bkrea (?:ai|pro|max)\b/],
+    ['DeepSeek', /\bdeepseek\b/],
+    ['Mistral', /\b(?:mistral ai|le chat pro)\b/],
+    ['Lovable', /\blovable\b/],
+    ['Windsurf', /\bwindsurf (?:ai|pro|teams)\b/],
+    ['Suno', /\bsuno (?:ai|pro|premier)\b/],
+    ['ElevenLabs', /\beleven ?labs\b/],
+    ['Runway', /\brunway (?:ai|ml|pro|standard|unlimited)\b/],
+    ['Replit', /\breplit (?:core|pro|teams)\b/],
+  ],
+  software: [
+    ['Microsoft 365', /\b(?:microsoft|office|ms) ?365\b/],
+    ['Google One', /\bgoogle one\b/],
+    ['Google Workspace', /\bgoogle workspace\b/],
+    ['Adobe Creative Cloud', /\b(?:adobe )?creative cloud\b/],
+    ['Adobe', /\badobe (?:acrobat|photoshop|premiere|lightroom|express|illustrator)\b/],
+    ['Canva', /\bcanva\b/],
+    ['Notion', /\bnotion\b/],
+    ['CapCut', /\bcapcut\b/],
+    ['Figma', /\bfigma\b/],
+    ['iCloud+', /\bicloud ?(?:\+|plus\b)/],
+    ['Dropbox', /\bdropbox\b/],
+    ['OneDrive', /\bonedrive\b/],
+    ['LinkedIn Premium', /\blinkedin premium\b/],
+    ['NordVPN', /\bnord ?vpn\b/],
+    ['Surfshark', /\bsurfshark\b/],
+    ['1Password', /\b1password\b/],
+    ['JetBrains', /\bjetbrains\b/],
+    ['GitHub', /\bgithub (?:pro|team|enterprise)\b/],
+    ['Slack', /\bslack (?:pro|business)\b/],
+    ['Zoom', /\bzoom (?:pro|workplace|business)\b/],
+    ['Duolingo', /\b(?:super duolingo|duolingo (?:plus|max|super))\b/],
+    ['Apple One', /\bapple one\b/],
+    ['Bitdefender', /\bbitdefender\b/],
+    ['Kaspersky', /\bkaspersky\b/],
+    ['Proton', /\bproton (?:vpn|mail|unlimited|business)\b/],
+    ['Hostinger', /\bhostinger (?:horizons|vps|cloud)\b/],
+  ],
+  streaming: [
+    ['Netflix', /\bnetflix\b/],
+    ['Disney+', /\bdisney ?(\+|plus)/],
+    ['Max', /\bhbo max\b|\b(plano|assinatura( do)?) max\b|\bmax (basico|standard|platinum|com anuncios|anual|mensal)\b/],
+    ['Prime Video', /\bprime video\b|\bamazon prime\b(?! day)/],
+    ['Globoplay', /\bgloboplay\b/],
+    ['Paramount+', /\bparamount ?(\+|plus)/],
+    ['Apple TV+', /\bapple tv ?(\+|plus)/],
+    ['Apple Music', /\bapple music\b/],
+    ['Crunchyroll', /\bcrunchyroll\b/],
+    ['Spotify', /\bspotify\b/],
+    ['YouTube Premium', /\byoutube (premium|music)\b/],
+    ['Deezer', /\bdeezer\b/],
+    ['Amazon Music', /\bamazon music\b/],
+    ['Tidal', /\btidal\b/],
+    ['Mubi', /\bmubi\b/],
+    ['Telecine', /\btelecine\b/],
+    ['Premiere', /\bpremiere (fc|play)?\b.*\b(assinatura|plano|mes)\b/],
+    ['DAZN', /\bdazn\b/],
+    ['Discovery+', /\bdiscovery ?(\+|plus)/],
+    ['UOL Play', /\buol play\b/],
+  ],
+};
+const serviceGroups = new Map(Object.entries(SUBSCRIPTIONS).flatMap(([group, list]) =>
+  list.map(([name]) => [name, group])
+));
+export const subscriptionGroup = (service) => serviceGroups.get(service) || 'streaming';
+const SUB_WORDS = /\b(assinaturas?|assine|assinar|planos?|dias?|anos|semanas?|trimestral|semestral|gratuit[oa]|free|mensal|anual|mes|meses|ano|gift ?card|cartao( de)? presente|vale[- ]presente|trial|gratis|teste|padrao|basico)\b|(\d|\/) ?mes\b/;
+const PHYSICAL = /\b(cd|dvd|blu-?ray|vinil|vinis|lp|box|funko|camiseta|caneca|livro|hq|colecao|collection|steelbook|boneco|pelucia|soundtrack|stick|chromecast|fire tv|smart tv|controle|echo|kindle|alexa|notebook|smartphone|console|tablet|curso|ebook|workshop|vitalici[oa]|perpetu[oa]|conta compartilhada|midia fisica|caixa de som|fone|headset)\b/;
 // plano de internet ou de celular "com Netflix incluso" não é promoção do streaming
 // ("ao vivo" e "claro" sozinhos são palavras comuns: só contam junto do nome do plano)
 const TELECOM = /\b(fibra|banda larga|internet|\d+ ?mega|\d+ ?gb\b|pos-?pago|pre-?pago|plano controle|chip|operadora|(claro|vivo|tim) (pos|pre|controle|fibra|flex|easy|total|black|net)|oi fibra|giga\+?)\b/;
 export function detectStreaming(text) {
   const t = strip(text);
-  if (!SUB_WORDS.test(t) || PHYSICAL.test(t) || TELECOM.test(t)) return null;
-  for (const [name, re] of STREAMING) if (re.test(t)) return name;
+  if (PHYSICAL.test(t)) return null;
+  // Espaço de armazenamento não é franquia de celular.
+  const plan = /\b(google one|google ai|icloud|onedrive|dropbox|microsoft 365)\b/.test(t)
+    ? t.replace(/\d+ ?gb\b/g, '') : t;
+  if (TELECOM.test(plan)) return null;
+  const explicit = SUB_WORDS.test(t);
+  const tier = /\b(plus|pro|max|premium|ultra|advanced|family|personal|familia|business|teams?|enterprise|365|creative cloud|go|super|unlimited)\b/.test(t);
+  for (const [group, services] of Object.entries(SUBSCRIPTIONS)) {
+    if (!explicit && group !== 'games' && (group === 'streaming' || !tier)) continue;
+    for (const [name, re] of services) if (re.test(t)) return name;
+  }
   return null;
 }
 // Período da cobrança, pelo que vem logo depois do preço ("R$ 19,90/mês") ou pelo plano ("Anual").
 export function streamingPeriod(text, priceIdx = -1) {
   const t = strip(text);
+  // A mensalidade anunciada em 12 parcelas não é o preço do ano inteiro.
+  if (/\b12\s*x\s*(?:de\s*)?r\$\s*\d/.test(t) && /\b(?:anual|12 meses|1 ano)\b/.test(t)) return 'mês';
   if (priceIdx >= 0) {
     const after = strip(text.slice(priceIdx, priceIdx + 30)).replace(/^r\$\s*[\d.,]+/, '');
     if (/^\s*\/?\s*(por |ao |no )?mes\b/.test(after)) return 'mês';
@@ -267,17 +355,28 @@ export function streamingPeriod(text, priceIdx = -1) {
   }
   // "R$ 33,99/mês" ou "R$ 33,99mês": o preço é por mês, mesmo num plano anual
   if (/(\d|\/) ?mes\b|\b(por|ao) mes\b/.test(t)) return 'mês';
-  // "50% OFF por 12 meses: de R$ 29,90 por R$ 14,90": o preço é por mês, durante a promoção
-  if (streamingDuration(text) && !/\bgratis\b/.test(t)) return 'mês';
-  if (/\banual\b|\/ ?ano\b|\b(por|ao) ano\b|\b12 meses\b/.test(t)) return 'ano';
-  const m = /\b(\d{1,2}) meses\b/.exec(t);
-  if (m) return `${m[1]} meses`;
+  if (/\b(?:anual|1 ano|por ano|ao ano)\b|\/ ?ano\b/.test(t)) return 'ano';
   if (/\bmensal\b/.test(t)) return 'mês';
+  const pack = /\b(\d{1,3})\s*(dias?|mes(?:es)?|semanas?)\b/.exec(t);
+  if (pack && /\b(?:por|durante|nos|pelos) (?:os )?\d+ (?:primeiros )?meses\b/.test(t) &&
+      /%|\b(?:off|desconto|primeiros)\b/.test(t) && !/\bgratis\b/.test(t)) return 'mês';
+  if (pack) {
+    if (+pack[1] === 12 && pack[2] === 'meses') return 'ano';
+    if (+pack[1] === 1 && pack[2] === 'mes') return 'mês';
+    return pack[1] + ' ' + (pack[2] === 'mes' ? 'mês' : pack[2]);
+  }
+  if (/\b(?:trimestral|semestral)\b/.test(t)) return t.includes('trimestral') ? '3 meses' : '6 meses';
+  if (/\b\d+ primeiros meses\b/.test(t)) return 'mês';
   return null;
 }
 // Por quanto tempo vale o preço da promoção: "por 12 meses", "nos 3 primeiros meses", "3 meses grátis".
 export function streamingDuration(text) {
   const t = strip(text);
+  const trial = /\b(\d{1,3})\s*(dias?|semanas?|mes(?:es)?|anos?)\s+(?:de (?:teste )?)?(?:gratis|gratuit[oa]s?|free)\b/.exec(t);
+  if (trial) {
+    if (trial[2].startsWith('ano')) return (+trial[1] * 12) + ' meses';
+    return trial[1] + ' ' + (trial[2] === 'mes' ? 'mês' : trial[2]);
+  }
   const m =
     /\b(?:por|durante|nos?|pelos?)\s+(?:os\s+)?(\d{1,2})\s+(?:primeiros\s+)?meses\b/.exec(t) ||
     /\b(\d{1,2})\s+meses\s+(?:de\s+\w+\s+)?gratis\b/.exec(t);

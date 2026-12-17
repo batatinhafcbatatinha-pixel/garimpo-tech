@@ -337,7 +337,7 @@ input[type='range']::-moz-range-thumb { width: 14px; height: 14px; border-radius
 .ticket__go:hover { color: var(--text); }
 .ticket__via { margin: 0; font: 500 11px/1 var(--f-mono); color: var(--muted); }
 
-/* ============ Streaming (promoção de assinatura) ============ */
+/* ============ Assinaturas ============ */
 .service { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 12.5px; color: var(--text); }
 .service::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--c, var(--accent)); }
 .stream__title { font-size: 16px; line-height: 1.3; }

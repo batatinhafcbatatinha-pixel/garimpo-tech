@@ -12,7 +12,7 @@ Ofertas de **informática com 50% de desconto ou mais**, cupons incluídos: CPU,
 - **Radar de cupons:** posts de Telegram e Promobit sem preço "de".
 - **Usados:** OLX e Enjoei, só em bom estado, de vendedor bem avaliado e bem abaixo do preço de novo (veja abaixo).
 - **Cupons de loja:** cupons gerais das lojas.
-- **Streamings:** promoções de assinatura (Netflix, Disney+, Max, Prime Video, Spotify…) do Telegram e do Promobit nos últimos 7 dias, com preço por mês ou ano, duração, desconto e cupom. Planos de internet ou de celular "com Netflix incluso" ficam de fora.
+- **Assinaturas:** promoções de jogos (Game Pass, EA Play, GTA+ da Rockstar), IA (ChatGPT, Claude, Gemini), software (Microsoft 365, Adobe, Canva) e streaming (Netflix, Spotify e outros) do Telegram e do Promobit nos últimos 7 dias, com preço por mês ou ano, duração, desconto e cupom. Planos de internet ou de celular "com Netflix incluso" ficam de fora.
 
 **Fontes:** KaBuM (API), Amazon, Pato Loco, Terabyte (em parte), Promobit e os canais públicos do Telegram @pcdofafapromo, @ofertasbenevides, @ofertasdecomputador, @EconoMister, @LinksBrazil, @gamerdasofertas e @linguicapromocoes. A Pichau bloqueia os servidores do GitHub. Mercado Livre, Shopee e Magalu chegam pelo Telegram e pelo Promobit. Usados: Enjoei (busca pública); a OLX só funciona na versão local, porque bloqueia os servidores do GitHub.
 
