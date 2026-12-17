@@ -4,7 +4,7 @@
 
 Computer hardware deals with **50% off or more**, coupons included, at the main stores in Brazil. Only **new products** from **good brands** appear.
 
-**CPU · GPU · Monitors · TVs · Laptops · SSD · RAM · Motherboards · Power supplies · Cases · Coolers · Video games · Controllers · Keyboards · Mice · Headsets** — plus **streaming** subscription deals (Netflix, Disney+, Max, Prime Video, Spotify…).
+**CPU · GPU · Monitors · TVs · Laptops · SSD · RAM · Motherboards · Power supplies · Cases · Coolers · Video games · Controllers · Keyboards · Mice · Headsets** — plus **subscription deals** for gaming, AI, software and streaming.
 
 Motherboards show how many PCIe x16 slots they have (can you use more than one graphics card?), which generation (PCIe 3.0/4.0/5.0) and how many M.2 NVMe slots, read from the KaBuM spec sheet, including for deals from other stores. Processors and graphics cards also show the PCIe generation (and the lanes, when the card is not x16).
 
@@ -102,7 +102,7 @@ The server only quotes deals that are in the list: the page sends the deal id, n
 | **Radar de cupons** (Coupon radar) | Coupon posts for hardware (Telegram and Promobit) that do not include the "from" price. 50% cannot be guaranteed, but they are usually the best prices of the moment. |
 | **Usados** (Used) | OLX and Enjoei: good condition, well-rated seller and a price well below new (see above). |
 | **Cupons de loja** (Store coupons) | General coupons, such as "R$ 250 OFF over R$ 999" at Mercado Livre, Amazon, Shopee, Magalu, AliExpress and KaBuM. |
-| **Streamings** | Subscription deals (Netflix, Disney+, Max, Prime Video, Globoplay, Paramount+, Spotify, YouTube Premium…) posted on Telegram and Promobit in the last 7 days (`STREAMING_HOURS`). Shows the price per month or per year, the "from" price and discount when the post gives them, and how long the price lasts ("for 12 months"). Internet or mobile plans "with Netflix included" are left out. |
+| **Assinaturas** | Gaming (Game Pass, EA Play, Rockstar GTA+), AI (ChatGPT, Claude, Gemini), software (Microsoft 365, Adobe, Canva) and streaming subscriptions (Netflix, Spotify and more) posted on Telegram and Promobit in the last 7 days (`STREAMING_HOURS`). Shows the price per month or per year, the "from" price and discount when the post gives them, and how long the price lasts ("for 12 months"). Internet or mobile plans "with Netflix included" are left out. |
 
 ## Sources
 

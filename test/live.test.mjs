@@ -9,7 +9,9 @@ const { entitiesToText } = await import('../scraper/tg-account.mjs');
 const { parseTelegramPost } = await import('../scraper/scrape.mjs');
 
 const NOW = new Date();
-const page = readFileSync(new URL('./fixtures/tme-page.html', import.meta.url), 'utf8');
+// Mantém a amostra dentro da janela de validade dos cupons.
+const page = readFileSync(new URL('./fixtures/tme-page.html', import.meta.url), 'utf8')
+  .replace(/datetime="[^"]+"/g, 'datetime="' + NOW.toISOString() + '"');
 const dir = () => mkdtempSync(join(tmpdir(), 'garimpo-live-'));
 const read = (d) => JSON.parse(readFileSync(join(d, 'deals.json'), 'utf8'));
 const noAccount = { available: async () => false, hasSession: async () => false };

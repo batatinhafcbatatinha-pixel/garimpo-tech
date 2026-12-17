@@ -5,7 +5,7 @@
 
 Ofertas de **informática com 50% de desconto ou mais**, cupons incluídos, nas principais lojas do Brasil. Só aparecem **produtos novos** de **marcas boas**.
 
-**CPU · GPU · Monitores · TVs · Notebooks · SSD · RAM · Placas-mãe · Fontes · Gabinetes · Coolers · Videogames · Controles · Teclados · Mouses · Fones** — e promoções de **streaming** (Netflix, Disney+, Max, Prime Video, Spotify…).
+**CPU · GPU · Monitores · TVs · Notebooks · SSD · RAM · Placas-mãe · Fontes · Gabinetes · Coolers · Videogames · Controles · Teclados · Mouses · Fones** — e promoções de **assinaturas** de jogos, IA, software e streaming.
 
 Placa-mãe mostra quantos slots PCIe x16 tem (dá pra usar mais de uma placa de vídeo?), de que geração (PCIe 3.0/4.0/5.0) e quantos slots M.2 NVMe — lidos da ficha técnica do KaBuM, inclusive para ofertas de outras lojas. Processador e placa de vídeo também mostram a geração PCIe (e as linhas, quando a placa não é x16).
 
@@ -103,7 +103,7 @@ O servidor só calcula o frete de ofertas que estão na lista: a página manda o
 | **Radar de cupons** | Posts de cupom em hardware (Telegram e Promobit) que não trazem o preço "de". Não dá para garantir os 50%, mas normalmente são os melhores preços do momento. |
 | **Usados** | OLX e Enjoei: bom estado, vendedor bem avaliado e preço bem abaixo do novo (veja acima). |
 | **Cupons de loja** | Cupons gerais, como "R$ 250 OFF acima de R$ 999" no Mercado Livre, Amazon, Shopee, Magalu, AliExpress e KaBuM. |
-| **Streamings** | Promoções de assinatura (Netflix, Disney+, Max, Prime Video, Globoplay, Paramount+, Spotify, YouTube Premium…) postadas no Telegram e no Promobit nos últimos 7 dias (`STREAMING_HOURS`). Mostra o preço por mês ou por ano, o preço "de" e o desconto quando o post informa, e por quanto tempo vale ("por 12 meses"). Planos de internet ou de celular "com Netflix incluso" ficam de fora. |
+| **Assinaturas** | Promoções de jogos (Game Pass, EA Play, GTA+ da Rockstar, PlayStation Plus), IA (ChatGPT, Claude, Gemini), software (Microsoft 365, Adobe, Canva) e streaming (Netflix, Spotify e outros) postadas no Telegram e no Promobit nos últimos 7 dias (`STREAMING_HOURS`). Mostra o preço por mês ou por ano, o preço "de" e o desconto quando o post informa, e por quanto tempo vale ("por 12 meses"). Planos de internet ou de celular "com Netflix incluso" ficam de fora. |
 
 ## Fontes
 
