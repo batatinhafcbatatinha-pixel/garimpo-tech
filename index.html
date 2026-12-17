@@ -3,59 +3,65 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Garimpo — hardware com 50% OFF ou mais</title>
-  <meta name="description" content="Ofertas de informática com no mínimo 50% de desconto, incluindo cupons, nas principais lojas do Brasil. Só produtos novos e marcas boas." />
-  <meta name="theme-color" content="#0b0c0f" />
+  <title>Garimpo — Ofertas de tecnologia e assinaturas</title>
+  <meta name="description" content="Compare ofertas de tecnologia, produtos usados, cupons e promoções de assinaturas de games, IA e streaming." />
+  <meta name="theme-color" content="#ffffff" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="preload" href="assets/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="assets/styles.css" />
 </head>
 <body>
   <header class="topbar">
     <div class="wrap topbar__in">
       <a class="logo" href="./" aria-label="Garimpo — início">
-        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 29 9.5v13L16 30 3 22.5v-13z" fill="var(--accent)"/><path d="M16 9l7 4v6l-7 4-7-4v-6z" fill="var(--bg)"/><path d="M16 13l3 1.8v2.4L16 19l-3-1.8v-2.4z" fill="var(--accent)"/></svg>
-        <span>garimpo</span>
+        <img src="assets/icon.svg" width="36" height="36" alt="" />
+        <span>Garimpo</span>
       </a>
       <label class="search">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input id="q" type="search" placeholder="Buscar: RTX 5070, 9800X3D, OLED 240Hz…" autocomplete="off" />
+        <input id="q" type="search" aria-label="Buscar ofertas" placeholder="Buscar produto, marca ou loja" autocomplete="off" />
         <kbd>/</kbd>
       </label>
       <div class="topbar__right">
         <span class="live" id="updated" title="Última atualização dos dados"><i></i><span>carregando…</span></span>
-        <label class="every" id="everyBox" title="De quanto em quanto tempo o Garimpo coleta as ofertas nas lojas" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
-          <span class="every__lbl">Coletar</span>
-          <select id="every" aria-label="Coletar a cada">
-            <option value="0">desligado</option>
-            <option value="10">a cada 10 min</option>
-            <option value="15">a cada 15 min</option>
-            <option value="30">a cada 30 min</option>
-            <option value="60">a cada 1 h</option>
-            <option value="180">a cada 3 h</option>
-            <option value="360">a cada 6 h</option>
-            <option value="720">a cada 12 h</option>
-            <option value="1440">a cada 24 h</option>
-          </select>
-        </label>
-        <label class="every every--f5" id="f5Box" title="Ligado: apertar F5 (recarregar a página) refaz a coleta inteira" hidden>
-          <input type="checkbox" id="f5" />
-          <span>F5 coleta</span>
-        </label>
-        <button class="every every--live" id="liveBtn" type="button" aria-pressed="false" title="Modo live: posts novos dos canais do Telegram entram na hora" hidden>
-          <i></i><span>Live</span>
-        </button>
-        <button class="iconbtn" id="tgBtn" type="button" aria-label="Telegram do modo live" title="Telegram do modo live" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 4-18 7 6 2 2 6 3-4 5 4z"/><path d="m9 13 12-9"/></svg>
-        </button>
+        <details class="collection" id="collection" hidden>
+          <summary class="iconbtn" aria-label="Configurar coleta" title="Configurar coleta">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h8m4 0h6M3 12h3m4 0h11M3 18h11m4 0h3"/><circle cx="13" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg>
+          </summary>
+          <div class="collection__panel">
+            <strong>Coleta de ofertas</strong>
+            <label class="every" id="everyBox" title="De quanto em quanto tempo o Garimpo coleta as ofertas nas lojas" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+              <span class="every__lbl">Coletar</span>
+              <select id="every" aria-label="Coletar a cada">
+                <option value="0">desligado</option>
+                <option value="10">a cada 10 min</option>
+                <option value="15">a cada 15 min</option>
+                <option value="30">a cada 30 min</option>
+                <option value="60">a cada 1 h</option>
+                <option value="180">a cada 3 h</option>
+                <option value="360">a cada 6 h</option>
+                <option value="720">a cada 12 h</option>
+                <option value="1440">a cada 24 h</option>
+              </select>
+            </label>
+            <label class="every every--f5" id="f5Box" title="Ligado: apertar F5 (recarregar a página) refaz a coleta inteira" hidden>
+              <input type="checkbox" id="f5" />
+              <span>Coletar ao atualizar a página</span>
+            </label>
+            <button class="every every--live" id="liveBtn" type="button" aria-pressed="false" title="Modo live: posts novos dos canais do Telegram entram na hora" hidden>
+              <i></i><span>Telegram ao vivo</span>
+            </button>
+            <button class="every" id="tgBtn" type="button" aria-label="Telegram do modo live" title="Telegram do modo live" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 4-18 7 6 2 2 6 3-4 5 4z"/><path d="m9 13 12-9"/></svg> Configurar Telegram
+            </button>
+          </div>
+        </details>
         <button class="iconbtn" id="themeBtn" aria-label="Alternar tema" title="Tema">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
         </button>
-        <button class="btn btn--bell" id="notifBtn">
+        <button class="btn btn--bell" id="notifBtn" aria-label="Alertas">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>
           <span>Alertas</span><b class="dot" id="notifDot" hidden></b>
         </button>
@@ -63,29 +69,15 @@
     </div>
   </header>
 
-  <section class="hero wrap">
-    <div class="hero__copy">
-      <p class="eyebrow">Hardware · só produtos novos · só marcas que prestam</p>
-      <h1>Metade do preço<br /><em>ou nem aparece aqui.</em></h1>
-    </div>
-    <h1 id="subscriptionHeading" hidden>Assinaturas</h1>
-    <dl class="stats" id="stats">
-      <div><dt>ofertas 50%+</dt><dd id="stCount">—</dd></div>
-      <div><dt>maior desconto</dt><dd id="stBest">—</dd></div>
-      <div><dt>radar de cupons</dt><dd id="stRadar">—</dd></div>
-      <div><dt>cupons de loja</dt><dd id="stCoupons">—</dd></div>
-    </dl>
-  </section>
-
-  <div class="views wrap" role="tablist" aria-label="O que mostrar">
-    <button role="tab" data-view="deals" aria-selected="true"><b>50%+ OFF</b><span>desconto comprovado</span><small id="vDeals">0</small></button>
-    <button role="tab" data-view="radar" aria-selected="false"><b>Radar de cupons</b><span>posts do Telegram e Promobit</span><small id="vRadar">0</small></button>
-    <button role="tab" data-view="used" aria-selected="false"><b>Usados</b><span>OLX e Enjoei, bom estado</span><small id="vUsed">0</small></button>
-    <button role="tab" data-view="coupons" aria-selected="false"><b>Cupons de loja</b><span>ML, Amazon, Shopee, Magalu…</span><small id="vCoupons">0</small></button>
-    <button role="tab" data-view="streaming" aria-selected="false"><b>Assinaturas</b><span>Jogos, IA, software e streaming</span><small id="vStreaming">0</small></button>
+  <div class="viewbar">
+    <nav class="views wrap" aria-label="Seções">
+      <button data-view="deals" aria-pressed="true">Ofertas<span class="threshold"> 50%+</span> <small id="vDeals">0</small></button>
+      <button data-view="radar" aria-pressed="false">Radar <small id="vRadar">0</small></button>
+      <button data-view="used" aria-pressed="false">Usados <small id="vUsed">0</small></button>
+      <button data-view="coupons" aria-pressed="false">Cupons <small id="vCoupons">0</small></button>
+      <button data-view="streaming" aria-pressed="false">Assinaturas <small id="vStreaming">0</small></button>
+    </nav>
   </div>
-
-  <nav class="cats wrap" id="cats" aria-label="Categorias"></nav>
 
   <main class="layout wrap">
     <aside class="filters" id="filters" aria-label="Filtros">
@@ -95,6 +87,11 @@
         <button class="iconbtn filters__close" id="closeFilters" aria-label="Fechar filtros">✕</button>
       </div>
 
+      <section class="fgroup" id="categories">
+        <h3>Categorias</h3>
+        <nav id="cats" aria-label="Categorias"></nav>
+        <button class="link" id="moreCats" aria-expanded="false" aria-controls="cats" hidden>Ver todas</button>
+      </section>
       <section class="fgroup" id="discGroup">
         <h3>Desconto mínimo <output id="discOut">50%</output></h3>
         <input type="range" id="disc" min="50" max="90" step="5" value="50" />
@@ -104,9 +101,9 @@
       <section class="fgroup">
         <h3>Faixa de preço</h3>
         <div class="price">
-          <label><span>R$</span><input id="pmin" inputmode="numeric" placeholder="mín" /></label>
+          <label><span>R$</span><input id="pmin" inputmode="numeric" aria-label="Preço mínimo" placeholder="Mín." /></label>
           <i></i>
-          <label><span>R$</span><input id="pmax" inputmode="numeric" placeholder="máx" /></label>
+          <label><span>R$</span><input id="pmax" inputmode="numeric" aria-label="Preço máximo" placeholder="Máx." /></label>
         </div>
         <div class="chips chips--sm" id="pricePresets"></div>
       </section>
@@ -125,22 +122,21 @@
         <h3>Marcas</h3>
         <div class="chips" id="brandChips"></div>
       </section>
-      <p class="fnote">Marcas genéricas e de baixa qualidade (Duex, Positivo, Multilaser, Afox…) são descartadas na coleta. Usados, recondicionados e open box também, fora da aba Usados.</p>
+    <button class="btn" id="applyFilters">Ver resultados</button>
     </aside>
 
     <section class="results">
       <div class="toolbar">
-        <button class="btn btn--ghost filters__open" id="openFilters">
+        <h1 id="count"></h1>
+        <button class="btn btn--ghost filters__open" id="openFilters" aria-controls="filters" aria-expanded="false">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Filtros <b id="activeCount"></b>
         </button>
-        <p class="toolbar__count" id="count"></p>
-        <div class="active" id="activeTags"></div>
         <label class="cepbox" id="cepBox" title="Seu CEP: cada oferta ganha o botão &quot;Calcular frete&quot;" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.5"/><circle cx="17" cy="17.5" r="1.5"/></svg>
           <input id="cep" inputmode="numeric" autocomplete="postal-code" placeholder="CEP p/ frete" maxlength="9" aria-label="CEP para calcular o frete" />
         </label>
         <label class="sort">
-          <span>Ordenar</span>
+          <span>Ordenar por</span>
           <select id="sort">
             <option value="disc">Maior desconto</option>
             <option value="save">Maior economia (R$)</option>
@@ -150,16 +146,20 @@
           </select>
         </label>
       </div>
+      <div class="active" id="activeTags"></div>
       <p class="viewnote" id="viewNote" hidden></p>
       <div class="grid" id="grid" aria-live="polite"></div>
       <div class="empty" id="empty" hidden>
         <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 55 19v26L32 58 9 45V19z"/><path d="M24 30h16M24 37h10"/></svg>
-        <h3>Nada garimpado com esses filtros</h3>
-        <p>Ofertas de 50%+ em marca boa são raras — afrouxe um filtro ou ative os alertas pra ser avisado quando aparecer.</p>
+        <h3>Nenhum resultado</h3>
+        <p>Experimente outro termo de busca ou remova os filtros.</p>
         <button class="btn" id="emptyClear">Limpar filtros</button>
       </div>
       <footer class="foot">
-        <p>Dados coletados automaticamente a cada ~30 min: KaBuM, Pichau, Terabyte, Amazon e Pato Loco direto das lojas; Mercado Livre, Shopee, AliExpress, Magalu e cupons pelo Promobit e por canais públicos do Telegram (<span id="tgList">@pcdofafapromo, @ofertasbenevides, @ofertasdecomputador, @ofertasportateis</span>). O desconto é calculado sobre o preço “de” anunciado pela loja — confira sempre na página antes de comprar. Usados: OLX e Enjoei, comparados com o preço de novo do nosso histórico.</p>
+        <details><summary>Fontes e critérios de preço</summary>
+          <p>KaBuM, Pichau, Terabyte, Amazon, Pato Loco, Promobit e canais do Telegram (<span id="tgList"></span>). O desconto usa o preço anterior informado pela loja ou a referência indicada na oferta. Confira o valor final na loja.</p>
+          <p>Os anúncios usados vêm da OLX e do Enjoei. Comparamos o preço com o histórico do mesmo modelo.</p>
+        </details>
         <p id="sourceStatus"></p>
       </footer>
     </section>
@@ -279,7 +279,6 @@
       <a class="card__img" target="_blank" rel="noopener sponsored">
         <img loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" />
         <span class="badge"></span>
-        <span class="fresh" hidden>novo</span>
       </a>
       <div class="card__body">
         <div class="card__meta"><span class="store"></span><span class="brand"></span><time></time></div>
@@ -289,7 +288,6 @@
         <div class="card__price">
           <s class="old"></s>
           <strong class="now"></strong>
-          <span class="save"></span>
         </div>
         <p class="hist" hidden></p>
         <div class="frete" hidden></div>

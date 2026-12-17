@@ -362,7 +362,6 @@ function card(d) {
     else if (d.discount >= 60) badge.classList.add('is-hot');
     else if (d.discount < 50) badge.classList.add('is-low');
   }
-  if (when(d) && Date.now() - new Date(when(d)) < 3 * 3600e3) $('.fresh', el).hidden = false;
   const s = $('.store', el);
   s.textContent = st.name;
   s.style.setProperty('--c', st.c);
@@ -377,16 +376,14 @@ function card(d) {
   $('.specs', el).append(...specLine(d).map((v) => Object.assign(document.createElement('li'), { textContent: v })));
   if (d.oldPrice) {
     $('.old', el).textContent = `R$ ${brl(d.oldPrice)}`;
-    $('.save', el).textContent = `−R$ ${brl0(d.oldPrice - d.price)}`;
   } else {
     $('.old', el).textContent = d.coupon ? 'preço com cupom' : 'preço anunciado';
     $('.old', el).classList.add('is-label');
-    $('.save', el).remove();
   }
   $('.now', el).innerHTML = `<small>R$</small>${brl(d.price)}`;
   if (d.via) {
     const v = Object.assign(document.createElement('span'), { className: 'via', textContent: `via ${d.via}` });
-    $('.card__actions', el).after(v);
+    $('.card__actions', el).append(v);
   }
   $('.go', el).href = d.url;
   if (d.coupon) {
@@ -518,7 +515,6 @@ function usedCard(d, el) {
   ul.innerHTML = info.join('');
   ul.hidden = !info.length;
   $('.go', el).firstChild.textContent = 'Ver anúncio ';
-  $('.fresh', el).textContent = 'recente'; // "novo" aqui confundiria com produto novo
 }
 
 const PERIOD = { 'mês': '/mês', ano: '/ano' };
@@ -661,12 +657,12 @@ const countBy = (list, fn) => {
 };
 
 function renderCats() {
-  $('#cats').hidden = S.view === 'coupons';
+  $('#categories').hidden = S.view === 'coupons';
+  $('#moreCats').hidden = S.view === 'streaming';
   if (S.view === 'streaming') {
     const matches = STREAMS.filter((x) => streamMatch(x, true, true));
     const counts = countBy(matches, (x) => x.group);
     const nav = $('#cats');
-    const scroll = nav.scrollLeft;
     nav.replaceChildren(...Object.entries(SUB_GROUPS).map(([id, label]) => {
       const b = document.createElement('button');
       b.type = 'button';
@@ -678,16 +674,20 @@ function renderCats() {
       b.onclick = () => { S.group = id; S.services = []; update(); };
       return b;
     }));
-    nav.scrollLeft = scroll;
     return;
   }
   const pool = POOL().filter((d) => baseFilter(d, 'cat'));
   const counts = countBy(pool, (d) => d.category);
   const nav = $('#cats');
-  // recriar os botões zera a rolagem: guarda e devolve, para a barra ficar onde o visitante deixou
-  const keep = nav.scrollLeft;
+  // Mantém a categoria selecionada acessível mesmo depois de uma busca sem resultados.
+  const categories = CATS.filter((c) => c.id === 'all' || c.id === S.cat || counts.has(c.id));
+  const more = $('#moreCats');
+  const expanded = more.getAttribute('aria-expanded') === 'true';
+  more.hidden = categories.length <= 7;
+  more.textContent = expanded ? 'Mostrar menos' : 'Ver todas (' + (categories.length - 1) + ')';
+  const visible = categories.filter((c, i) => expanded || i < 7 || c.id === S.cat);
   nav.replaceChildren(
-    ...CATS.map((c) => {
+    ...visible.map((c) => {
       const b = document.createElement('button');
       b.className = 'cat';
       b.type = 'button';
@@ -697,51 +697,12 @@ function renderCats() {
       return b;
     })
   );
-  nav.scrollLeft = keep;
-  // categoria escolhida fora da área visível (ex.: link com #cat=fone): traz para a vista, uma vez
-  if (!catsShown) {
-    catsShown = true;
-    const sel = nav.querySelector('[aria-pressed="true"]');
-    if (sel) {
-      const n = nav.getBoundingClientRect(), b = sel.getBoundingClientRect();
-      if (b.left < n.left || b.right > n.right) nav.scrollLeft += b.left - n.left - 16;
-    }
-  }
 }
-let catsShown = false;
-
-// Barra de categorias: arrastar com o mouse e rolar com a rodinha (no celular o dedo já arrasta).
-(() => {
-  const nav = $('#cats');
-  let down = null, moved = false;
-  nav.addEventListener('pointerdown', (e) => {
-    if (e.pointerType !== 'mouse' || e.button !== 0) return;
-    down = { x: e.clientX, left: nav.scrollLeft };
-    moved = false;
-  });
-  window.addEventListener('pointermove', (e) => {
-    if (!down) return;
-    const dx = e.clientX - down.x;
-    if (!moved && Math.abs(dx) < 6) return; // clique normal, não arrasto
-    moved = true;
-    nav.classList.add('is-drag');
-    nav.scrollLeft = down.left - dx;
-  });
-  window.addEventListener('pointerup', () => {
-    down = null;
-    nav.classList.remove('is-drag');
-  });
-  // depois de arrastar, soltar o botão em cima de uma categoria não deve selecioná-la
-  nav.addEventListener('click', (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
-  nav.addEventListener('dragstart', (e) => e.preventDefault());
-  // rodinha vertical vira rolagem lateral (só quando a barra realmente passa da tela)
-  nav.addEventListener('wheel', (e) => {
-    if (nav.scrollWidth <= nav.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-    const before = nav.scrollLeft;
-    nav.scrollLeft += e.deltaY;
-    if (nav.scrollLeft !== before) e.preventDefault(); // no fim da barra, deixa a página rolar
-  }, { passive: false });
-})();
+$('#moreCats').onclick = (e) => {
+  const b = e.currentTarget;
+  b.setAttribute('aria-expanded', String(b.getAttribute('aria-expanded') !== 'true'));
+  renderCats();
+};
 
 function renderFacetGroup(container, title, entries) {
   if (!entries.length) return;
@@ -878,59 +839,60 @@ function couponMatch(c, skipStore) {
 }
 
 const NOTES = {
-  radar: 'Posts de cupom em hardware (Telegram e Promobit) que não informam o preço “de” — não dá pra garantir os 50%, mas costumam ser os melhores preços do momento. Mostrando as últimas 48 h, só marcas boas.',
-  used: 'Usados da OLX e do Enjoei que valem a pena: pelo menos 30% abaixo do preço de novo do nosso histórico e não acima dos outros usados do mesmo modelo. Só anúncios em bom estado (sem defeito, avaria ou “para peças” no título, na condição ou na descrição), de vendedor com nota 4,5+ na OLX ou com vendas no Enjoei. Preço bem abaixo dos outros usados é descartado como suspeito. Confira fotos e descrição antes de comprar.',
-  coupons: 'Cupons gerais das lojas, das últimas 36 h. Muitos esgotam em minutos e alguns valem só para itens selecionados ou no app.',
-  streaming: 'Ofertas dos últimos 7 dias no Telegram e no Promobit. Confira o prazo da promoção, o preço de renovação e se o plano exige uma conta nova.',
+  radar: 'Cupons de hardware das últimas 48 horas. O preço anterior não foi confirmado.',
+  used: 'OLX e Enjoei · Pelo menos 30% abaixo do preço de um novo. Confira o estado antes de comprar.',
+  coupons: 'Cupons das últimas 36 horas. Confira o valor mínimo e as lojas participantes.',
+  streaming: 'Últimos 7 dias · Confira a duração do desconto e o valor da renovação.',
 };
-
-const defaultEmptyText = $('#empty p').textContent;
+const titles = { deals: 'Ofertas', radar: 'Radar de cupons', used: 'Usados', coupons: 'Cupons de loja', streaming: 'Assinaturas' };
+function showCount(n) {
+  const category = S.view === 'streaming' ? (S.group === 'all' ? '' : SUB_GROUPS[S.group])
+    : S.view !== 'coupons' && S.cat !== 'all' ? catLabel(S.cat) : '';
+  const count = document.createElement('span');
+  count.textContent = n;
+  $('#count').replaceChildren(category || titles[S.view], count);
+  $('#empty').hidden = n > 0;
+  const noData = S.view === 'streaming' ? !STREAMS.length : S.view === 'coupons' ? !COUPONS.length : !POOL().length;
+  $('#empty h3').textContent = noData ? 'Nenhuma oferta disponível agora' : 'Nenhum resultado';
+  $('#empty p').textContent = noData ? 'Ative os alertas para saber quando chegarem novas ofertas.' : 'Experimente outra busca ou remova os filtros.';
+  $('#emptyClear').hidden = noData;
+}
 const defaultPlaceholder = $('#q').placeholder;
 
 function renderGrid() {
   const subscriptions = S.view === 'streaming';
   if (LOCAL) $('#cepBox').hidden = subscriptions || S.view === 'coupons';
-  $('.hero__copy').hidden = $('#stats').hidden = $('.fnote').hidden = subscriptions;
-  $('#subscriptionHeading').hidden = !subscriptions;
-  $('#q').placeholder = subscriptions ? 'Buscar Game Pass, GTA+, ChatGPT, Netflix…' : defaultPlaceholder;
-  $('#empty p').textContent = subscriptions
-    ? 'Confira outras categorias ou ative os alertas de assinaturas para receber novas promoções.'
-    : defaultEmptyText;
+  $('#q').placeholder = subscriptions ? 'Buscar Game Pass, GTA+ ou IA' : defaultPlaceholder;
   $('#viewNote').hidden = !NOTES[S.view];
   $('#viewNote').textContent = NOTES[S.view] || '';
   $('.sort').hidden = S.view === 'coupons' || S.view === 'streaming';
-  $$('.views button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === S.view)));
+  $$('.views button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === S.view)));
   if (S.view === 'coupons') {
     const list = COUPONS.filter((c) => couponMatch(c));
-    $('#count').innerHTML = `<b>${list.length}</b> ${list.length === 1 ? 'cupom' : 'cupons'}`;
-    $('#empty').hidden = list.length > 0;
-    grid.replaceChildren(...list.map((c, i) => Object.assign(ticket(c), { style: `animation-delay:${Math.min(i, 16) * 18}ms` })));
+    showCount(list.length);
+    grid.replaceChildren(...list.map(ticket));
     return;
   }
   if (S.view === 'streaming') {
     const list = STREAMS.filter((x) => streamMatch(x));
-    $('#count').innerHTML = `<b>${list.length}</b> ${list.length === 1 ? 'promoção' : 'promoções'} de assinatura`;
-    $('#empty').hidden = list.length > 0;
-    grid.replaceChildren(...list.map((x, i) => Object.assign(streamCard(x), { style: `animation-delay:${Math.min(i, 16) * 18}ms` })));
+    showCount(list.length);
+    grid.replaceChildren(...list.map(streamCard));
     return;
   }
   const list = POOL().filter((d) => baseFilter(d)).sort(SORTS[S.sort] || SORTS.disc);
-  $('#count').innerHTML = `<b>${list.length}</b> ${list.length === 1 ? 'oferta' : 'ofertas'}${S.cat !== 'all' ? ` em ${catLabel(S.cat).toLowerCase()}` : ''}`;
-  $('#empty').hidden = list.length > 0;
+  showCount(list.length);
   const frag = document.createDocumentFragment();
-  list.slice(0, 400).forEach((d, i) => {
+  list.slice(0, 400).forEach((d) => {
     const c = card(d);
-    c.style.animationDelay = `${Math.min(i, 16) * 18}ms`;
     frag.append(c);
   });
   grid.replaceChildren(frag);
 }
 
 function renderStats() {
-  $('#stCount').textContent = $('#vDeals').textContent = ALL.length;
-  $('#stBest').textContent = ALL.length ? `-${Math.max(...ALL.map((d) => d.discount))}%` : '—';
-  $('#stRadar').textContent = $('#vRadar').textContent = RADAR.length;
-  $('#stCoupons').textContent = $('#vCoupons').textContent = COUPONS.length;
+  $('#vDeals').textContent = ALL.length;
+  $('#vRadar').textContent = RADAR.length;
+  $('#vCoupons').textContent = COUPONS.length;
   $('#vStreaming').textContent = STREAMS.length;
   $('#vUsed').textContent = USED.length;
   if (META.telegramChannels?.length) $('#tgList').textContent = META.telegramChannels.map((c) => `@${c}`).join(', ');
@@ -992,15 +954,16 @@ $$('.views button').forEach((b) =>
     if (S.view === b.dataset.view) return;
     if (S.view === 'streaming' || b.dataset.view === 'streaming') {
       S = { ...DEFAULT, q: S.q };
-      $('#cats').scrollLeft = 0;
+      $('#moreCats').setAttribute('aria-expanded', 'false');
     }
     S.view = b.dataset.view;
+    b.scrollIntoView({block: 'nearest', inline: 'nearest'});
     S.sort = S.view === 'radar' ? 'new' : 'disc';
     syncInputs();
     update();
   })
 );
-const clearAll = () => { S = { ...DEFAULT, view: S.view, cat: S.cat, sort: S.sort }; syncInputs(); update(); };
+const clearAll = () => { S = { ...DEFAULT, view: S.view, sort: S.sort }; syncInputs(); update(); };
 $('#clearBtn').onclick = clearAll;
 $('#emptyClear').onclick = () => { S = { ...DEFAULT, view: S.view }; syncInputs(); update(); };
 document.addEventListener('keydown', (e) => {
@@ -1008,14 +971,32 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') closeFilters();
 });
 // gaveta de filtros (mobile)
-const openFilters = () => { $('#filters').classList.add('is-open'); $('#scrim').hidden = false; };
-const closeFilters = () => { $('#filters').classList.remove('is-open'); $('#scrim').hidden = true; };
+const openFilters = () => { $('#filters').classList.add('is-open'); $('#scrim').hidden = false; $('#openFilters').setAttribute('aria-expanded', 'true'); $('#closeFilters').focus(); };
+const closeFilters = () => {
+  if ($('#scrim').hidden) return;
+  $('#filters').classList.remove('is-open');
+  $('#scrim').hidden = true;
+  $('#openFilters').setAttribute('aria-expanded', 'false');
+  $('#openFilters').focus({ preventScroll: true });
+};
+$('#applyFilters').onclick = closeFilters;
+matchMedia('(max-width: 900px)').addEventListener('change', closeFilters);
 $('#openFilters').onclick = openFilters;
 $('#closeFilters').onclick = closeFilters;
 $('#scrim').onclick = closeFilters;
+const collection = $('#collection');
+document.addEventListener('click', (e) => {
+  if (!collection.contains(e.target) || e.target.closest('#tgBtn')) collection.open = false;
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && collection.open) {
+    collection.open = false;
+    $('summary', collection).focus();
+  }
+});
 // tema
 const applyTheme = (t) => { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; };
-applyTheme(store.get('theme', null));
+applyTheme(store.get('theme', 'light'));
 $('#themeBtn').onclick = () => {
   const cur = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
   const next = cur === 'light' ? 'dark' : 'light';
@@ -1373,6 +1354,7 @@ async function connectLocal() {
   } catch {
     return false;
   }
+  $('#collection').hidden = false;
   $('#everyBox').hidden = false;
   $('#f5Box').hidden = false;
   setupCep();
