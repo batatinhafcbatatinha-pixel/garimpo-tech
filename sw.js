@@ -1,6 +1,6 @@
 // Service worker: notificações + cache leve do "casco" do site.
-const SHELL = 'garimpo-v3';
-const ASSETS = ['./', 'index.html', 'assets/styles.css', 'assets/app.js', 'assets/icon.svg', 'assets/icon-192.png'];
+const SHELL = 'garimpo-v4';
+const ASSETS = ['./', 'index.html', 'assets/styles.css', 'assets/manrope-latin-wght-normal.woff2', 'assets/app.js', 'assets/icon.svg', 'assets/icon-192.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(SHELL).then((c) => c.addAll(ASSETS)).catch(() => {}));

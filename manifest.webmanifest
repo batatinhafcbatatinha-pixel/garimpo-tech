@@ -1,12 +1,12 @@
 {
-  "name": "Garimpo — hardware 50% OFF",
+  "name": "Garimpo — Ofertas de tecnologia e assinaturas",
   "short_name": "Garimpo",
-  "description": "Ofertas de informática com 50% ou mais de desconto, incluindo cupons.",
+  "description": "Compare ofertas de tecnologia, produtos usados, cupons e promoções de assinaturas de games, IA e streaming.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0b0c0f",
-  "theme_color": "#0b0c0f",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "lang": "pt-BR",
   "icons": [
     { "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
