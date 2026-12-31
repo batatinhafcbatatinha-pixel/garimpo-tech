@@ -21,6 +21,7 @@ import { enrichExternal } from './external.mjs';
 import { onlyFresh, trackPrices, isDirect, at, POST_HOURS } from './fresh.mjs';
 import { collectUsed, fetchUsed, mergeUsed } from './used.mjs';
 import { cdpHtml, canCdp, closeChrome } from './chrome.mjs';
+import { checkLinks } from './links.mjs';
 
 const MIN_DISCOUNT = +(process.env.MIN_DISCOUNT || 50);
 const KEEP_HOURS = +(process.env.KEEP_HOURS || 72);
@@ -1322,6 +1323,16 @@ async function main() {
       await partial();
     } catch (e) {
       log('usados falharam', e.message);
+    }
+  }
+  // posts que vão aparecer: o preço ainda é esse na loja? Os que acabaram saem antes de publicar e de avisar
+  if (!process.env.SKIP_LINKS) {
+    try {
+      const p = build(prev, results, now, hx()).payload;
+      const posts = [...p.deals, ...p.radar].filter((d) => d.postedAt);
+      await checkLinks(posts, { get, browserHtml: BROWSER && !process.env.SKIP_BROWSER ? browserHtml : null, over: (id) => EXPIRED_IDS.add(id), log });
+    } catch (e) {
+      log('conferência dos links falhou', e.message);
     }
   }
   await closeChrome();

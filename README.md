@@ -39,6 +39,7 @@ Não precisa esperar a coleta acabar. As ofertas de cada fonte (KaBuM, Telegram,
 
 - Post do Telegram ou Promobit: 72 h a partir da data do post (`POST_HOURS`); no radar, 48 h (`RADAR_HOURS`).
 - Loja lida direto: 36 h sem o preço ser visto de novo (`SEEN_HOURS`) ou 15 dias no mesmo preço (`DEAL_DAYS`). Depois disso é o preço normal da loja, não oferta. Só volta se o preço cair mais de 3%.
+- Preço conferido na loja (`scraper/links.mjs`): antes de publicar, os posts com link do Mercado Livre, da Amazon e do KaBuM são abertos. Produto esgotado ou 15% mais caro que no post sai (60% se o post tem cupom). Shopee e Magalu não mostram o preço, então seguem só o prazo.
 - Usados: 36 h sem o anúncio ser visto de novo. No Enjoei, anúncio já vendido sai na hora.
 
 Na versão online, `scraper/check.mjs` confere o arquivo pronto e barra a publicação se achar oferta velha.

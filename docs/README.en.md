@@ -38,6 +38,7 @@ You do not have to wait for the scrape to finish. The deals from each source (Ka
 
 - Telegram or Promobit post: 72 h from the date of the post (`POST_HOURS`); 48 h in the radar (`RADAR_HOURS`).
 - Directly scraped store: 36 h without the price being seen again (`SEEN_HOURS`), or 15 days at the same price (`DEAL_DAYS`). After that it is the regular price, not a deal. It only returns if the price drops by more than 3%.
+- Price checked at the store (`scraper/links.mjs`): before saving, posts linking to Mercado Livre, Amazon and KaBuM are opened. Sold out, or 15% more expensive than in the post, and the deal is removed (60% if the post has a coupon). Shopee and Magalu do not show the price, so they only follow the deadline.
 - Used: 36 h without the listing being seen again. On Enjoei, sold listings are removed right away.
 
 In the online version, `scraper/check.mjs` checks the finished file and blocks publishing if it finds a stale deal.
