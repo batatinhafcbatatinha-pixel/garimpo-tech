@@ -461,13 +461,30 @@ async function amazon() {
   ];
   const out = [];
   let ok = 0;
+  // A Amazon costuma recusar o fetch (503). Aí a busca passa a abrir no Chrome, uma página por vez e sem scripts.
+  // Se pedir captcha ou recusar 3 seguidas, fica para a próxima coleta.
+  const canBrowse = BROWSER && !process.env.SKIP_BROWSER;
+  let browse = false, fails = 0;
+  const load = async (url) => {
+    if (!browse) {
+      try {
+        return await get(url, { tries: canBrowse ? 1 : 2 });
+      } catch (e) {
+        if (!canBrowse) throw e;
+        browse = true;
+      }
+    }
+    return browserHtml(url, { ok: (h) => h.includes('data-component-type="s-search-result"') || /captcha/i.test(h.slice(0, 5000)), tries: 1, js: false });
+  };
   for (const entry of queries) {
+    if (fails >= 3) break;
     const [q, dept = 'computers'] = Array.isArray(entry) ? entry : [entry];
     const url = `https://www.amazon.com.br/s?k=${encodeURIComponent(q)}&pct-off=50-99&i=${dept}`;
     try {
-      const html = await get(url);
+      const html = await load(url);
       if (/captcha|api-services-support/i.test(html.slice(0, 5000))) throw new Error('captcha');
       ok++;
+      fails = 0;
       const blocks = html.split('data-component-type="s-search-result"').slice(1);
       for (const b of blocks) {
         const asin = /data-asin="([A-Z0-9]{10})"/.exec(b)?.[1] || /\/dp\/([A-Z0-9]{10})/.exec(b)?.[1];
@@ -492,10 +509,11 @@ async function amazon() {
       }
       await sleep(1500);
     } catch (e) {
+      fails++;
       log('amazon', q, e.message);
     }
   }
-  log(`amazon: ${out.length} aprovadas`);
+  log(`amazon: ${ok} de ${queries.length} buscas lidas, ${out.length} aprovadas`);
   return { deals: out, ok: ok > 0 };
 }
 
@@ -1353,7 +1371,7 @@ async function main() {
 }
 
 export {
-  siblingUrl, makeDeal, parseTelegramPost, parseTmePage, tgText, build, save, notify, get, browserHtml, log, sleep, dedupe,
+  siblingUrl, makeDeal, parseTelegramPost, parseTmePage, tgText, build, save, notify, get, browserHtml, amazon, log, sleep, dedupe,
   EXPIRED_IDS, EXPIRED_CODES, COUPONS, STREAMING, REFS, TG_CHANNELS, MIN_DISCOUNT, KEEP_HOURS,
 };
 
