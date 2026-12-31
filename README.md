@@ -16,7 +16,7 @@ TVs: só LG, Samsung, Sony e TCL. Cada uma mostra (e filtra por) tamanho, resolu
 | Branch | Para quê |
 |---|---|
 | **`main`** (esta) | Versão **local**, para rodar no seu PC. Você escolhe na página de quanto em quanto tempo a coleta roda, e as ofertas aparecem na tela assim que ela termina. |
-| **`site`** | Versão **online**, publicada pelo GitHub Actions uma vez por dia em https://batatinhafcbatatinha-pixel.github.io/garimpo-tech/. Não tem o seletor de intervalo. |
+| **`site`** | Versão **online**, publicada pelo GitHub Actions a cada 6 horas em https://batatinhafcbatatinha-pixel.github.io/garimpo-tech/. Não tem o seletor de intervalo. |
 
 ## Usar no seu PC
 
@@ -34,6 +34,14 @@ Deixe a janela aberta. No topo da página há duas opções:
 Não precisa esperar a coleta acabar. As ofertas de cada fonte (KaBuM, Telegram, Promobit, Pichau…) aparecem na página assim que aquela fonte termina, e os alertas disparam na hora.
 
 **Expirados:** ofertas e cupons encerrados são apagados, aqui e na versão online. São os que o Promobit deixou de aprovar, os posts do Telegram marcados como "esgotado" ou "encerrado", cupons com aviso "esgotou CÓDIGO" e ofertas relâmpago do KaBuM que passaram do horário. Itens das lojas lidas direto que sumiram da loja também saem.
+
+**Validade:** toda oferta tem prazo (`scraper/fresh.mjs`), e a página esconde sozinha o que vencer entre uma coleta e outra.
+
+- Post do Telegram ou Promobit: 72 h a partir da data do post (`POST_HOURS`); no radar, 48 h (`RADAR_HOURS`).
+- Loja lida direto: 36 h sem o preço ser visto de novo (`SEEN_HOURS`) ou 15 dias no mesmo preço (`DEAL_DAYS`). Depois disso é o preço normal da loja, não oferta. Só volta se o preço cair mais de 3%.
+- Usados: 36 h sem o anúncio ser visto de novo. No Enjoei, anúncio já vendido sai na hora.
+
+Na versão online, `scraper/check.mjs` confere o arquivo pronto e barra a publicação se achar oferta velha.
 
 ## Modo live (só no PC)
 
@@ -80,7 +88,7 @@ A aba **Usados** mostra só o que vale a pena comprar usado:
 - **Estado:** na OLX, só a condição "Novo", "Usado - Excelente" ou "Usado - Bom". Em todas, sai o que fala em defeito, avaria, queimada, "para peças", tela trincada, mineração, "leia a descrição"… no título ou, no Enjoei, na descrição. "Sem defeito" e "nunca minerou" passam.
 - **Vendedor:** na OLX, nota 4,5 ou mais (`OLX_MIN_RATING`; sem nota fica de fora). No Enjoei, só vendedores com o selo de experientes do próprio Enjoei com pelo menos 5 vendas (`ENJOEI_MIN_SALES`) e nota 4,5 ou mais em pelo menos 3 avaliações (`ENJOEI_MIN_RATING`, `ENJOEI_MIN_REVIEWS`; sem avaliação fica de fora).
 
-A OLX é lida pelo Chrome headless (como a Pichau), então só funciona no PC. O Enjoei usa a busca pública e funciona também online. O Mercado Livre ficou de fora: ele recusa até o navegador automatizado. Anúncio que sumiu da busca sai da lista. Se a plataforma estiver fora do ar, os anteriores ficam por até 72 h.
+A OLX é lida pelo Chrome headless (como a Pichau), então só funciona no PC. O Enjoei usa a busca pública e funciona também online. O Mercado Livre ficou de fora: ele recusa até o navegador automatizado. Anúncio que sumiu da busca sai da lista. Se a plataforma estiver fora do ar, os anteriores ficam por até 36 h.
 
 ## Frete pelo seu CEP (só no PC)
 
@@ -127,7 +135,7 @@ Filtros aplicados em todas as fontes (menos a aba Usados): só produtos novos (d
 ## Alertas
 
 - **No navegador**: botão *Alertas*. Você escolhe a faixa de desconto, as categorias, o preço máximo e se quer aviso também do radar e de cupons de loja. Na versão local, os alertas chegam assim que cada coleta termina.
-- **No celular**: app **ntfy** (Android/iOS). Assine os tópicos que aparecem no painel de alertas (inclusive `<tópico>-tv` e `<tópico>-streaming`). A coleta local e a diária do GitHub mandam push para eles.
+- **No celular**: app **ntfy** (Android/iOS). Assine os tópicos que aparecem no painel de alertas (inclusive `<tópico>-tv` e `<tópico>-streaming`). A coleta local e a do GitHub mandam push para eles.
 
 ## Limitações
 

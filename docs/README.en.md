@@ -15,7 +15,7 @@ TVs: LG, Samsung, Sony and TCL only. Each one shows (and filters by) size, resol
 | Branch | Purpose |
 |---|---|
 | **`main`** (this one) | **Local** version, to run on your PC. You choose on the page how often the scrape runs, and deals appear on screen as soon as it finishes. |
-| **`site`** | **Online** version, published by GitHub Actions once a day at https://batatinhafcbatatinha-pixel.github.io/garimpo-tech/. It has no interval selector. |
+| **`site`** | **Online** version, published by GitHub Actions every 6 hours at https://batatinhafcbatatinha-pixel.github.io/garimpo-tech/. It has no interval selector. |
 
 ## Using it on your PC
 
@@ -33,6 +33,14 @@ Keep the window open. At the top of the page there are two options:
 You do not have to wait for the scrape to finish. The deals from each source (KaBuM, Telegram, Promobit, Pichau...) appear on the page as soon as that source finishes, and alerts fire right away.
 
 **Expired:** ended deals and coupons are deleted, both here and in the online version. These are the ones Promobit stopped approving, Telegram posts marked as "esgotado" (sold out) or "encerrado" (ended), coupons with a "esgotou CODE" (CODE ran out) notice, and KaBuM flash deals past their deadline. Items from directly scraped stores that disappeared from the store are removed too.
+
+**Expiry:** every deal has a deadline (`scraper/fresh.mjs`), and the page hides by itself whatever expires between scrapes.
+
+- Telegram or Promobit post: 72 h from the date of the post (`POST_HOURS`); 48 h in the radar (`RADAR_HOURS`).
+- Directly scraped store: 36 h without the price being seen again (`SEEN_HOURS`), or 15 days at the same price (`DEAL_DAYS`). After that it is the regular price, not a deal. It only returns if the price drops by more than 3%.
+- Used: 36 h without the listing being seen again. On Enjoei, sold listings are removed right away.
+
+In the online version, `scraper/check.mjs` checks the finished file and blocks publishing if it finds a stale deal.
 
 ## Live mode (PC only)
 
@@ -79,7 +87,7 @@ The **Usados** (Used) tab shows only what is worth buying used:
 - **Condition:** on OLX, only "Novo", "Usado - Excelente" or "Usado - Bom". Everywhere, listings that mention defects, damage, burnt, "for parts", cracked screen, mining, "read the description"… in the title or, on Enjoei, in the description are dropped. "No defects" and "never mined" pass.
 - **Seller:** on OLX, rating 4.5 or higher (`OLX_MIN_RATING`; no rating means out). On Enjoei, only sellers with Enjoei's own experienced-seller badge with at least 5 sales (`ENJOEI_MIN_SALES`) and a rating of 4.5 or higher over at least 3 reviews (`ENJOEI_MIN_RATING`, `ENJOEI_MIN_REVIEWS`; no reviews means out).
 
-OLX is read with headless Chrome (like Pichau), so it only works on the PC. Enjoei uses the public search and also works online. Mercado Livre is left out: it refuses even the automated browser. A listing that disappears from search leaves the list. If a platform is down, the previous ones stay for up to 72 h.
+OLX is read with headless Chrome (like Pichau), so it only works on the PC. Enjoei uses the public search and also works online. Mercado Livre is left out: it refuses even the automated browser. A listing that disappears from search leaves the list. If a platform is down, the previous ones stay for up to 36 h.
 
 ## Shipping to your CEP (PC only)
 
@@ -126,7 +134,7 @@ Filters applied to all sources (except the Used tab): only new products (discard
 ## Alerts
 
 - **In the browser**: *Alertas* button. You choose the discount range, the categories, the maximum price and whether you also want notices from the radar and store coupons. In the local version, alerts arrive as soon as each scrape finishes.
-- **On your phone**: **ntfy** app (Android/iOS). Subscribe to the topics shown in the alerts panel (including `<topic>-tv` and `<topic>-streaming`). The local scrape and the daily GitHub one push to them.
+- **On your phone**: **ntfy** app (Android/iOS). Subscribe to the topics shown in the alerts panel (including `<topic>-tv` and `<topic>-streaming`). The local scrape and the GitHub one push to them.
 
 ## Limitations
 
