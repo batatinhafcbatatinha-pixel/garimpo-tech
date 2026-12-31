@@ -2,7 +2,7 @@
 
 Esta é a branch **`site`**, a versão publicada em **https://batatinhafcbatatinha-pixel.github.io/garimpo-tech/**.
 
-- **Coleta:** o GitHub Actions coleta as ofertas a cada 6 horas. O workflow fica na branch `main`, porque o GitHub só dispara agendamentos a partir da branch principal, e publica o conteúdo desta branch.
+- **Coleta:** o GitHub Actions coleta as ofertas uma vez por dia, às 09:00 (horário de Brasília). O workflow fica na branch `main`, porque o GitHub só dispara agendamentos a partir da branch principal, e publica o conteúdo desta branch.
 - **Atualizar:** não há botão nem seletor de intervalo. O F5 sempre traz a última coleta.
 - **Versão local:** quem quiser escolher o intervalo da coleta e ver as ofertas na hora deve usar a branch `main`, rodando no próprio PC. Lá a Pichau e a Terabyte também funcionam por completo.
 

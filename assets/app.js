@@ -995,7 +995,7 @@ function openSheet() {
   $('#nStreaming').checked = !!N.streaming;
   nCatsSel = [...N.cats];
   $('#nEveryHint').textContent =
-    'Nesta versão online a coleta roda a cada 6 horas e os alertas são checados quando você abre a página. Para aviso na hora, use o app ntfy abaixo ou a versão local.';
+    'Nesta versão online a coleta é diária (09:00) e os alertas são checados quando você abre a página. Para aviso na hora, use o app ntfy abaixo ou a versão local.';
   paintDual();
   permText();
   renderNCats();
@@ -1105,9 +1105,9 @@ async function checkAlerts() {
 function paintBell() { $('#notifDot').hidden = !N.on; }
 
 // ------------------------------------------------------------------ status da coleta
-// Versão online: a coleta roda a cada 6 h no GitHub Actions; F5 sempre traz o mais recente.
+// Versão online: a coleta roda uma vez por dia no GitHub Actions; F5 sempre traz o mais recente.
 function paintCollector() {
-  $('span', $('#updated')).textContent = META.updatedAt ? `atualizado ${ago(META.updatedAt)} · coleta a cada 6 h` : 'sem dados';
+  $('span', $('#updated')).textContent = META.updatedAt ? `atualizado ${ago(META.updatedAt)} · coleta diária` : 'sem dados';
 }
 
 // ------------------------------------------------------------------ boot
