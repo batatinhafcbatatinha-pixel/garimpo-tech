@@ -132,7 +132,7 @@ test('enjoeiItem: só usados, frete grátis vem da busca', () => {
   assert.equal(enjoeiItem({ ...n, used: false }), null);
 });
 
-test('mergeUsed: fonte que funcionou manda; fonte fora do ar mantém os anteriores por 72 h', () => {
+test('mergeUsed: fonte que funcionou manda; fonte fora do ar mantém os anteriores por 36 h', () => {
   const now = '2026-12-07T12:00:00.000Z';
   const prev = [
     { id: 'olx-1', store: 'olx', discount: 40, firstSeen: '2026-12-06T10:00:00.000Z', lastSeen: '2026-12-07T10:00:00.000Z' },
