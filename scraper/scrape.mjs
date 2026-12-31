@@ -18,6 +18,7 @@ import { detectCategory, detectBrand, extractSpecs, isNew, strip, moboSlotsFromS
 import { verify, checkRadar, recordPrice, prune, loadJson, saveJson, dayOf } from './history.mjs';
 import { loadState, applyState, captureState } from './state.mjs';
 import { enrichExternal } from './external.mjs';
+import { onlyFresh, trackPrices, isDirect, at, POST_HOURS } from './fresh.mjs';
 import { collectUsed, fetchUsed, mergeUsed } from './used.mjs';
 
 const MIN_DISCOUNT = +(process.env.MIN_DISCOUNT || 50);
@@ -664,11 +665,13 @@ function parseTelegramPost(text, meta) {
   if (!pm || !store || !url) return;
   const price = brl(pm[1].includes(',') ? pm[1] : `${pm[1]},00`);
   // título: a primeira das linhas iniciais que parece produto (a 1ª pode ser só uma chamada)
-  const title =
-    lines
+  const candidates = lines
       .slice(0, 5)
       .map((l) => unTag(l).replace(/^[^\p{L}\p{N}]+/u, '').replace(/\s*[-–|]\s*(por\s*)?R\$\s*[\d.,]+.*$/i, '').trim())
-      .find((l) => l.length > 12 && detectCategory(l)) || head;
+      .filter((l) => l.length > 12 && detectCategory(l));
+  // "ABSURDO ESSE PREÇO NO MONITOR DA SAMSUNG" é chamada, não produto: prefere a linha com o modelo
+  const isShout = (l) => l === l.toUpperCase() && !/\d/.test(l);
+  const title = candidates.find((l) => !isShout(l)) || candidates[0] || head;
   const cm = COUPON_RE.exec(text);
   const coupon = cm ? [cm[1], cm[2]].filter((c) => c && !NOT_CODE.test(c)).join(' + ') || null : null;
   const om = new RegExp(`\\b(?:de|era)\\s*:?\\s*(?:R\\$\\s*)?${NUM}\\s*(?:por|→|->)`, 'i').exec(text);
@@ -740,8 +743,10 @@ async function telegram() {
     })
   );
   // o mesmo produto costuma ser postado em vários canais: fica o primeiro
+  // (só entre os ainda válidos: um post de semanas atrás não pode tomar o lugar da repostagem de hoje)
   const uniq = new Map();
-  for (const d of out.sort((a, b) => (a.postedAt || '').localeCompare(b.postedAt || ''))) {
+  const postCut = Date.now() - POST_HOURS * 3600e3;
+  for (const d of out.filter((d) => !(at(d.postedAt) < postCut)).sort((a, b) => (a.postedAt || '').localeCompare(b.postedAt || ''))) {
     const k = `${d.store}|${strip(d.title).slice(0, 50)}|${Math.round(d.price)}`;
     if (!uniq.has(k)) uniq.set(k, d);
   }
@@ -973,7 +978,7 @@ function dedupe(list) {
     const model =
       d.category === 'cpu' && s.modelo ? s.modelo
       : d.category === 'gpu' && s.chip ? `${d.brand}|${s.chip}|${s.vram}|${strip(d.title).replace(/[^a-z0-9 ]/g, '').split(' ').slice(0, 8).join(' ')}`
-      : strip(d.title).slice(0, 60);
+      : strip(d.title).replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 60);
     const key = `${d.store}|${d.category}|${model}|${Math.round(d.price / 30)}`;
     const ex = byKey.get(key);
     // mantém o mais barato; em empate, o que tem cupom
@@ -1119,10 +1124,13 @@ function build(prev, results, now, { hist, ext, used: usedResults } = {}) {
   const prevAll = [...(prev.deals || []), ...(prev.radar || [])];
   const prevById = new Map(prevAll.map((d) => [d.id, d]));
   const current = new Map();
+  const track = trackPrices(prev, Object.values(results).flatMap((r) => r.deals), now);
   for (const r of Object.values(results)) {
     for (const d of r.deals) {
       const p = prevById.get(d.id);
-      current.set(d.id, { ...d, firstSeen: p?.firstSeen || now, lastSeen: now });
+      // loja direta: "visto pela 1ª vez" é desde quando está neste preço
+      const since = isDirect(d.id) ? track[d.id].since : p?.firstSeen;
+      current.set(d.id, { ...d, firstSeen: since || now, lastSeen: now });
     }
   }
   // lojas lidas direto que funcionaram nesta rodada: se o item sumiu, saiu de promoção
@@ -1135,15 +1143,14 @@ function build(prev, results, now, { hist, ext, used: usedResults } = {}) {
     current.set(d.id, reclassify(d));
   }
   const all = [...current.values()].filter((d) => !isExpired(d, nowMs));
-  const radarCutoff = nowMs - RADAR_HOURS * 3600e3;
-  let deals = dedupe(all.filter((d) => !d.radar));
+  let deals = dedupe(onlyFresh(all.filter((d) => !d.radar), 'deal', nowMs));
   let removedInflated;
   if (hist) {
-    const v = verify(deals, hist, ext || {}, MIN_DISCOUNT);
+    const v = verify(deals, hist, ext || {}, MIN_DISCOUNT, now);
     deals = v.kept;
     removedInflated = v.removed;
   }
-  let radar = dedupe(all.filter((d) => d.radar && Date.parse(d.postedAt || d.firstSeen) >= radarCutoff));
+  let radar = dedupe(onlyFresh(all.filter((d) => d.radar), 'post', nowMs, RADAR_HOURS));
   if (hist) {
     // radar com histórico: desconto real conhecido → sobe para a 50%+ ou sai de tudo
     const r = checkRadar(radar, hist, ext || {}, MIN_DISCOUNT);
@@ -1155,32 +1162,28 @@ function build(prev, results, now, { hist, ext, used: usedResults } = {}) {
   radar.sort((a, b) => (b.postedAt || b.firstSeen).localeCompare(a.postedAt || a.firstSeen));
 
   // cupons: os desta rodada + os anteriores ainda válidos
-  const couponCut = nowMs - COUPON_HOURS * 3600e3;
   const prevCoupons = new Map((prev.coupons || []).map((c) => [c.id, c]));
   const merged = new Map(prevCoupons);
   for (const [k, c] of COUPONS) merged.set(k, { ...c, firstSeen: prevCoupons.get(k)?.firstSeen || c.firstSeen || now });
-  const coupons = [...merged.values()]
+  const coupons = onlyFresh([...merged.values()], 'post', nowMs, COUPON_HOURS)
     .filter((c) => !EXPIRED_CODES.has(c.code))
-    .filter((c) => Date.parse(c.postedAt || c.firstSeen || now) >= couponCut)
     .sort((a, b) => (b.postedAt || b.firstSeen).localeCompare(a.postedAt || a.firstSeen));
 
   // streaming: os desta rodada + os anteriores ainda dentro da janela
-  const streamCut = nowMs - STREAMING_HOURS * 3600e3;
   const prevStreaming = new Map((prev.streaming || []).map((s) => [s.id, s]));
   const mergedS = new Map(prevStreaming);
   for (const [k, s] of STREAMING) mergedS.set(k, { ...s, firstSeen: prevStreaming.get(k)?.firstSeen || now });
   // a mesma promoção postada em vários canais: fica a primeira
   const streamKey = (s) => `${s.service}|${s.period || ''}|${s.duration || ''}|${Math.round(s.price * 100)}|${strip(s.title).replace(/[^a-z0-9 ]/g, '').slice(0, 40)}`;
   const streamUniq = new Map();
-  for (const s of [...mergedS.values()]
+  for (const s of onlyFresh([...mergedS.values()], 'post', nowMs, STREAMING_HOURS)
     .filter((s) => !EXPIRED_IDS.has(s.id) && !(s.coupon && EXPIRED_CODES.has(s.coupon.toUpperCase())))
-    .filter((s) => Date.parse(s.postedAt || s.firstSeen || now) >= streamCut)
     .sort((a, b) => (a.postedAt || a.firstSeen).localeCompare(b.postedAt || b.firstSeen)))
     if (!streamUniq.has(streamKey(s))) streamUniq.set(streamKey(s), { ...s, group: subscriptionGroup(s.service) });
   const streaming = [...streamUniq.values()].sort((a, b) => (b.postedAt || b.firstSeen).localeCompare(a.postedAt || a.firstSeen));
 
   // usados: os desta coleta (quando já rodou) junto com os anteriores; antes disso, os da coleta anterior
-  const used = usedResults ? mergeUsed(prev.used || [], usedResults, now) : prev.used || [];
+  const used = onlyFresh(usedResults ? mergeUsed(prev.used || [], usedResults, now) : prev.used || [], 'used', nowMs);
 
   const status = Object.fromEntries(Object.entries(results).map(([k, r]) => [k, { ok: r.ok, count: r.deals.length }]));
   if (usedResults) for (const [k, r] of Object.entries(usedResults)) status[k] = { ok: r.ok, count: r.deals.length, used: true };
@@ -1204,6 +1207,7 @@ function build(prev, results, now, { hist, ext, used: usedResults } = {}) {
       coupons,
       streaming,
       used,
+      track,
     },
   };
 }

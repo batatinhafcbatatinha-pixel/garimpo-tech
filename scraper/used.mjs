@@ -10,6 +10,7 @@
 
 import { detectCategory, detectBrand, extractSpecs, modelKey, strip } from './classify.mjs';
 import { addDays, dayOf, WINDOW } from './history.mjs';
+import { SEEN_HOURS } from './fresh.mjs';
 
 // vale a pena: usado custando no máximo isso do preço de novo (0,70 = pelo menos 30% mais barato)
 export const USED_MAX_RATIO = +(process.env.USED_MAX_RATIO || 0.7);
@@ -23,7 +24,7 @@ export const ENJOEI_MIN_REVIEWS = +(process.env.ENJOEI_MIN_REVIEWS || 3);
 // anúncio usado fica no site até sumir da busca ou passar disso
 // dias de preço de novo exigidos (o preço de novo de hoje já é uma referência honesta para um usado)
 export const USED_MIN_DAYS = +(process.env.USED_MIN_DAYS || 1);
-export const USED_KEEP_HOURS = +(process.env.USED_KEEP_HOURS || 72);
+export const USED_KEEP_HOURS = +(process.env.USED_KEEP_HOURS || SEEN_HOURS);
 
 // ------------------------------------------------------------------ estado do produto
 // Palavras que indicam defeito, peça avulsa ou golpe. As de NEGAVEL só contam sem "sem/nunca/nenhum" antes
@@ -406,6 +407,9 @@ export function enjoeiRating(body) {
   return { rating: r?.total > 0 ? +r.score : null, reviews: +r?.total || 0 };
 }
 
+// Situação do anúncio na página do produto: "sold" (vendido) e afins saem. Sem o campo, decide o resto.
+export const enjoeiGone = (pj) => /sold|reserved|inactive|deleted|blocked|unavailable/i.test(pj?.fallback_pricing?.state || '');
+
 // Só para os que passaram no preço: descrição (tem defeito?), vendas e avaliações do vendedor e cidade.
 // Guardado entre coletas (prev): não muda a cada 15 min.
 export async function enjoeiDetails(deals, { get, sleep, log, prev = new Map(), why = {} }) {
@@ -416,8 +420,13 @@ export async function enjoeiDetails(deals, { get, sleep, log, prev = new Map(), 
     try {
       let desc = p?.desc ?? null, sales = p?.seller?.sales ?? null, location = p?.location ?? null;
       let rating = p?.seller?.rating ?? null, reviews = p?.seller?.reviews ?? null;
+      // sempre lido, mesmo com o resto guardado: a busca do Enjoei ainda devolve anúncio já vendido
+      const pj = await get(`https://pages.enjoei.com.br/products/${d.id.slice(3)}/v2.json`, J);
+      if (enjoeiGone(pj)) {
+        why['já vendido'] = (why['já vendido'] || 0) + 1;
+        continue;
+      }
       if (desc == null || sales == null || reviews == null) {
-        const pj = await get(`https://pages.enjoei.com.br/products/${d.id.slice(3)}/v2.json`, J);
         desc = String(pj.description || '').slice(0, 600);
         const sid = pj.seller_id || pj.store_ids?.details;
         sales = 0;

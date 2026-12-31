@@ -179,7 +179,9 @@ export function detectCategory(title, menuHint = '') {
   // linhas de notebook que às vezes vêm sem a palavra "notebook" no título
   const nbLine = /\b(galaxy book\s?\d?|ideapad|vivobook|zenbook|expertbook|inspiron|latitude|xps 1[3-7]|aspire (go|\d)|swift (go|\d)|nitro v ?\d|predator helios|legion (5|7|pro|slim)|lenovo loq|thinkpad|thinkbook|yoga (slim|pro|\d)|victus|omen (transcend|\d)|pavilion (plus|aero|\d)|tuf gaming f\d|rog (strix|zephyrus|flow) [gm]\d|zephyrus g\d|lg gram|alienware m\d|alienware x\d|katana|cyborg 15|thin gf63|stealth \d)\b/;
   const isNotebook = /\b(notebook|laptop|macbook|chromebook|ultrabook)\b/.test(t) || nbLine.test(t) || /\bnotebook/.test(m);
-  if (isNotebook && !accessory.test(t0) && !/\bpara (notebook|laptop|macbook)\b/.test(t)) return 'notebook';
+  // "UGREEN Carregador 65W ... compatível com MacBook": a marca vem antes do acessório
+  const brandedAcc = /^[\w-]+ (carregador|hub|dock|cabo|adaptador|suporte|mochila|capa|bateria)\b/.test(t0) || /\bcompativel com( o)? (macbook|notebook|laptop)/.test(t);
+  if (isNotebook && !brandedAcc && !accessory.test(t0) && !/\bpara (notebook|laptop|macbook)\b/.test(t)) return 'notebook';
   const first2 = t0.split(' ').slice(0, 2).join(' ');
   const notAcc = !/\b(capa|case|suporte|carregador|pad|mousepad|grip|bateria|cabo|adaptador|almofada|espuma|keycaps?|switches)\b/.test(first2);
   if (/^(controle|controller|gamepad|joystick)\b/.test(t0) && notAcc) return 'periferico';

@@ -111,11 +111,18 @@ export function reference(hist, ext, key, firstSeen) {
 }
 
 // Tira as ofertas cujo desconto contra a referência fica abaixo do mínimo. As que passam ganham `hist`.
-export function verify(deals, hist, ext, minDiscount) {
+// Com `now`, confere também contra os 30 dias até hoje: preço em cartaz há mais de REGULAR_DAYS já é o normal.
+export const REGULAR_DAYS = 14;
+export function verify(deals, hist, ext, minDiscount, now) {
   const kept = [];
   let removed = 0;
   for (const d of deals) {
     const key = modelKey(d);
+    const today = key && now ? reference(hist, ext, key, now) : null;
+    if (today?.days >= REGULAR_DAYS && Math.round((1 - d.price / today.median) * 100) < minDiscount) {
+      removed++;
+      continue;
+    }
     const ref = key && reference(hist, ext, key, d.firstSeen || new Date().toISOString());
     if (!ref) {
       kept.push(d);
