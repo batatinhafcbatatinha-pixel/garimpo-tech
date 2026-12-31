@@ -1,4 +1,4 @@
-name: Coleta e publicação (branch site)
+name: Coleta diária e publicação (branch site)
 
 # O GitHub só dispara agendamentos a partir da branch principal, por isso este arquivo fica no main.
 # O que é publicado é a branch "site": a versão online, sem o código de intervalo de coleta
@@ -6,8 +6,7 @@ name: Coleta e publicação (branch site)
 
 on:
   schedule:
-    # a cada 6 h (promoção relâmpago acaba em horas); fora da hora cheia, quando o GitHub atrasa mais
-    - cron: '17 0,6,12,18 * * *'
+    - cron: '0 12 * * *' # todo dia às 09:00 (horário de Brasília)
   workflow_dispatch:
 
 permissions:

@@ -15,7 +15,7 @@ TVs: LG, Samsung, Sony and TCL only. Each one shows (and filters by) size, resol
 | Branch | Purpose |
 |---|---|
 | **`main`** (this one) | **Local** version, to run on your PC. You choose on the page how often the scrape runs, and deals appear on screen as soon as it finishes. |
-| **`site`** | **Online** version, published by GitHub Actions every 6 hours at https://batatinhafcbatatinha-pixel.github.io/garimpo-tech/. It has no interval selector. |
+| **`site`** | **Online** version, published by GitHub Actions once a day at https://batatinhafcbatatinha-pixel.github.io/garimpo-tech/. It has no interval selector. |
 
 ## Using it on your PC
 

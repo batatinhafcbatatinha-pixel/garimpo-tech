@@ -1191,7 +1191,7 @@ function paintBell() { $('#notifDot').hidden = !N.on; }
 
 // ------------------------------------------------------------------ modo local (node server.mjs)
 // O servidor local coleta no intervalo escolhido aqui e avisa a página assim que termina;
-// as ofertas novas aparecem na hora, sem precisar atualizar. No GitHub Pages a coleta roda a cada 6 h.
+// as ofertas novas aparecem na hora, sem precisar atualizar. No GitHub Pages a coleta é diária.
 let LOCAL = null; // status do servidor local, ou null no site publicado
 const fmtMin = (iso) => {
   const m = Math.round((new Date(iso) - Date.now()) / 60000);
@@ -1202,7 +1202,7 @@ function paintCollector() {
   const label = $('span', up);
   if (!LOCAL) {
     up.classList.remove('is-running');
-    label.textContent = META.updatedAt ? `atualizado ${ago(META.updatedAt)} · coleta a cada 6 h` : 'sem dados';
+    label.textContent = META.updatedAt ? `atualizado ${ago(META.updatedAt)} · coleta diária` : 'sem dados';
     return;
   }
   up.classList.toggle('is-running', !!LOCAL.running);

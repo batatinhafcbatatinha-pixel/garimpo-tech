@@ -16,7 +16,7 @@ TVs: só LG, Samsung, Sony e TCL. Cada uma mostra (e filtra por) tamanho, resolu
 | Branch | Para quê |
 |---|---|
 | **`main`** (esta) | Versão **local**, para rodar no seu PC. Você escolhe na página de quanto em quanto tempo a coleta roda, e as ofertas aparecem na tela assim que ela termina. |
-| **`site`** | Versão **online**, publicada pelo GitHub Actions a cada 6 horas em https://batatinhafcbatatinha-pixel.github.io/garimpo-tech/. Não tem o seletor de intervalo. |
+| **`site`** | Versão **online**, publicada pelo GitHub Actions uma vez por dia em https://batatinhafcbatatinha-pixel.github.io/garimpo-tech/. Não tem o seletor de intervalo. |
 
 ## Usar no seu PC
 
