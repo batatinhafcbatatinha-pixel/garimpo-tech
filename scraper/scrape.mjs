@@ -20,6 +20,7 @@ import { loadState, applyState, captureState } from './state.mjs';
 import { enrichExternal } from './external.mjs';
 import { onlyFresh, trackPrices, isDirect, at, POST_HOURS } from './fresh.mjs';
 import { collectUsed, fetchUsed, mergeUsed } from './used.mjs';
+import { cdpHtml, canCdp, closeChrome } from './chrome.mjs';
 
 const MIN_DISCOUNT = +(process.env.MIN_DISCOUNT || 50);
 const KEEP_HOURS = +(process.env.KEEP_HOURS || 72);
@@ -787,6 +788,12 @@ async function slot(fn) {
     queue.shift()?.();
   }
 }
+const chromeArgs = () => [
+  ...(process.platform === 'linux' ? ['--no-sandbox', '--disable-dev-shm-usage'] : []),
+  '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+  '--disable-blink-features=AutomationControlled', `--user-agent=${BROWSER_UA}`, '--lang=pt-BR',
+];
+// método antigo, de reserva: um Chrome por página, com tempo fixo
 function browserOnce(url, waitMs) {
   const profile = mkdtempSync(join(tmpdir(), 'garimpo-'));
   const args = [
@@ -803,12 +810,15 @@ function browserOnce(url, waitMs) {
     });
   });
 }
-async function browserHtml(url, { waitMs = 15000, ok } = {}) {
+async function browserHtml(url, { waitMs = 15000, ok, tries = 3, js } = {}) {
   if (!BROWSER) throw new Error('nenhum Chrome/Edge encontrado');
   // o desafio do Cloudflare às vezes passa na 2ª/3ª tentativa, com mais tempo para o JS rodar
-  for (let i = 0; i < 3; i++) {
-    const html = await slot(() => browserOnce(url, waitMs + i * 10000)).catch((e) => (i === 2 ? Promise.reject(e) : ''));
+  for (let i = 0; i < tries; i++) {
+    const cdp = canCdp(); // sem WebSocket no Node (20 ou menos): método antigo
+    const html = await slot(() => (cdp ? cdpHtml(BROWSER, chromeArgs(), url, { ok, js, timeout: waitMs + 10000 + i * 10000 }).then((r) => r.html) : browserOnce(url, waitMs + i * 10000)))
+      .catch((e) => (i === tries - 1 ? Promise.reject(e) : ''));
     if (html && (!ok || ok(html))) return html;
+    if (i === tries - 1) break;
     await sleep(4000 + i * 4000);
   }
   throw new Error('bloqueado (desafio do Cloudflare não passou)');
@@ -1314,6 +1324,7 @@ async function main() {
       log('usados falharam', e.message);
     }
   }
+  await closeChrome();
   const { payload, prevById, prevCoupons, prevStreaming } = build(prev, results, now, hx());
   const { deals, radar, coupons } = payload;
   const newDeals = deals.filter((d) => !prevById.has(d.id));

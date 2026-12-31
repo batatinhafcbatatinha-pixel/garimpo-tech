@@ -5,6 +5,7 @@
 // Wall time x K ~= collect time with these latencies. Prints a JSON line at exit.
 import { register } from 'node:module';
 import { readFileSync } from 'node:fs';
+process.env.GARIMPO_DUMP = '1'; // o Chrome simulado (child-shim) responde ao método --dump-dom
 const K = +(process.env.BENCH_K || 20);
 const HTTP_MS = +(process.env.BENCH_HTTP_MS || 300);
 const FIX = new URL('../../test/fixtures/', import.meta.url);
