@@ -19,7 +19,9 @@ import { verify, checkRadar, recordPrice, prune, loadJson, saveJson, dayOf } fro
 import { loadState, applyState, captureState } from './state.mjs';
 import { enrichExternal } from './external.mjs';
 import { onlyFresh, trackPrices, isDirect, at, POST_HOURS } from './fresh.mjs';
-import { collectUsed, mergeUsed } from './used.mjs';
+import { collectUsed, fetchUsed, mergeUsed } from './used.mjs';
+import { cdpHtml, canCdp, closeChrome } from './chrome.mjs';
+import { checkLinks } from './links.mjs';
 
 const MIN_DISCOUNT = +(process.env.MIN_DISCOUNT || 50);
 const KEEP_HOURS = +(process.env.KEEP_HOURS || 72);
@@ -459,13 +461,30 @@ async function amazon() {
   ];
   const out = [];
   let ok = 0;
+  // A Amazon costuma recusar o fetch (503). Aí a busca passa a abrir no Chrome, uma página por vez e sem scripts.
+  // Se pedir captcha ou recusar 3 seguidas, fica para a próxima coleta.
+  const canBrowse = BROWSER && !process.env.SKIP_BROWSER;
+  let browse = false, fails = 0;
+  const load = async (url) => {
+    if (!browse) {
+      try {
+        return await get(url, { tries: canBrowse ? 1 : 2 });
+      } catch (e) {
+        if (!canBrowse) throw e;
+        browse = true;
+      }
+    }
+    return browserHtml(url, { ok: (h) => h.includes('data-component-type="s-search-result"') || /captcha/i.test(h.slice(0, 5000)), tries: 1, js: false });
+  };
   for (const entry of queries) {
+    if (fails >= 3) break;
     const [q, dept = 'computers'] = Array.isArray(entry) ? entry : [entry];
     const url = `https://www.amazon.com.br/s?k=${encodeURIComponent(q)}&pct-off=50-99&i=${dept}`;
     try {
-      const html = await get(url);
+      const html = await load(url);
       if (/captcha|api-services-support/i.test(html.slice(0, 5000))) throw new Error('captcha');
       ok++;
+      fails = 0;
       const blocks = html.split('data-component-type="s-search-result"').slice(1);
       for (const b of blocks) {
         const asin = /data-asin="([A-Z0-9]{10})"/.exec(b)?.[1] || /\/dp\/([A-Z0-9]{10})/.exec(b)?.[1];
@@ -490,10 +509,11 @@ async function amazon() {
       }
       await sleep(1500);
     } catch (e) {
+      fails++;
       log('amazon', q, e.message);
     }
   }
-  log(`amazon: ${out.length} aprovadas`);
+  log(`amazon: ${ok} de ${queries.length} buscas lidas, ${out.length} aprovadas`);
   return { deals: out, ok: ok > 0 };
 }
 
@@ -787,6 +807,12 @@ async function slot(fn) {
     queue.shift()?.();
   }
 }
+const chromeArgs = () => [
+  ...(process.platform === 'linux' ? ['--no-sandbox', '--disable-dev-shm-usage'] : []),
+  '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+  '--disable-blink-features=AutomationControlled', `--user-agent=${BROWSER_UA}`, '--lang=pt-BR',
+];
+// método antigo, de reserva: um Chrome por página, com tempo fixo
 function browserOnce(url, waitMs) {
   const profile = mkdtempSync(join(tmpdir(), 'garimpo-'));
   const args = [
@@ -803,12 +829,15 @@ function browserOnce(url, waitMs) {
     });
   });
 }
-async function browserHtml(url, { waitMs = 15000, ok } = {}) {
+async function browserHtml(url, { waitMs = 15000, ok, tries = 3, js } = {}) {
   if (!BROWSER) throw new Error('nenhum Chrome/Edge encontrado');
   // o desafio do Cloudflare às vezes passa na 2ª/3ª tentativa, com mais tempo para o JS rodar
-  for (let i = 0; i < 3; i++) {
-    const html = await slot(() => browserOnce(url, waitMs + i * 10000)).catch((e) => (i === 2 ? Promise.reject(e) : ''));
+  for (let i = 0; i < tries; i++) {
+    const cdp = canCdp(); // sem WebSocket no Node (20 ou menos): método antigo
+    const html = await slot(() => (cdp ? cdpHtml(BROWSER, chromeArgs(), url, { ok, js, timeout: waitMs + 10000 + i * 10000 }).then((r) => r.html) : browserOnce(url, waitMs + i * 10000)))
+      .catch((e) => (i === tries - 1 ? Promise.reject(e) : ''));
     if (html && (!ok || ok(html))) return html;
+    if (i === tries - 1) break;
     await sleep(4000 + i * 4000);
   }
   throw new Error('bloqueado (desafio do Cloudflare não passou)');
@@ -1278,6 +1307,11 @@ async function main() {
     })
   );
 
+  // Used listings (OLX and Enjoei): the searches don't depend on the price history, so they start here and run
+  // alongside the motherboard sheets and Zoom/Buscapé lookups (other sites). Judging waits for the saved history below.
+  // Without history (online build without HISTORY) there is nothing to compare against.
+  const usedOn = !!HIST && !process.env.SKIP_USED;
+  const usedFetch = usedOn ? fetchUsed({ browserHtml, log, sleep, skipBrowser: !!process.env.SKIP_BROWSER }) : null;
   try {
     await enrichMobos(results, prev);
   } catch (e) {
@@ -1298,18 +1332,28 @@ async function main() {
   } catch (e) {
     log('histórico não foi gravado', e.message); // a coleta segue mesmo assim
   }
-  // Usados (OLX e Enjoei): depois do histórico gravado, para comparar com o preço de novo de hoje.
-  // Sem histórico (versão online sem HISTORY) não há com o que comparar.
-  if (HIST && !process.env.SKIP_USED) {
+  // Used listings: judged after the history is saved, to compare with today's new price.
+  if (usedOn) {
     try {
       usedResults = await collectUsed({
-        browserHtml, get, log, sleep, hist: HIST, today: dayOf(now), prev: prev.used || [], skipBrowser: !!process.env.SKIP_BROWSER,
+        browserHtml, get, log, sleep, hist: HIST, today: dayOf(now), prev: prev.used || [], fetched: usedFetch,
       });
       await partial();
     } catch (e) {
       log('usados falharam', e.message);
     }
   }
+  // posts que vão aparecer: o preço ainda é esse na loja? Os que acabaram saem antes de publicar e de avisar
+  if (!process.env.SKIP_LINKS) {
+    try {
+      const p = build(prev, results, now, hx()).payload;
+      const posts = [...p.deals, ...p.radar].filter((d) => d.postedAt);
+      await checkLinks(posts, { get, browserHtml: BROWSER && !process.env.SKIP_BROWSER ? browserHtml : null, over: (id) => EXPIRED_IDS.add(id), log });
+    } catch (e) {
+      log('conferência dos links falhou', e.message);
+    }
+  }
+  await closeChrome();
   const { payload, prevById, prevCoupons, prevStreaming } = build(prev, results, now, hx());
   const { deals, radar, coupons } = payload;
   const newDeals = deals.filter((d) => !prevById.has(d.id));
@@ -1327,7 +1371,7 @@ async function main() {
 }
 
 export {
-  siblingUrl, makeDeal, parseTelegramPost, parseTmePage, tgText, build, save, notify, get, browserHtml, log, sleep, dedupe,
+  siblingUrl, makeDeal, parseTelegramPost, parseTmePage, tgText, build, save, notify, get, browserHtml, amazon, log, sleep, dedupe,
   EXPIRED_IDS, EXPIRED_CODES, COUPONS, STREAMING, REFS, TG_CHANNELS, MIN_DISCOUNT, KEEP_HOURS,
 };
 

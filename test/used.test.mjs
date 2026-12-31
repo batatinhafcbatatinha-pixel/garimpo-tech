@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { recordPrice, addDays } from '../scraper/history.mjs';
 import {
   looksBroken, olxConditionOk, looseKey, indexHistory, newPriceRef, judge, judgeAll, usedMarket,
-  parseOlxAds, olxItem, olxReject, enjoeiItem, mergeUsed, enjoeiRating, enjoeiDetails,
+  parseOlxAds, olxItem, olxReject, enjoeiItem, mergeUsed, enjoeiRating, enjoeiDetails, collectUsed,
 } from '../scraper/used.mjs';
 import { detectCategory, detectBrand, extractSpecs } from '../scraper/classify.mjs';
 
@@ -164,4 +164,20 @@ test('enjoeiDetails: vendedor sem avaliação ou com nota baixa fica de fora', a
   assert.deepEqual(out.map((d) => d.id), ['ej-4']);
   assert.deepEqual(out[0].seller, { name: 'x', path: null, sales: 9, rating: 4.8, reviews: 12 });
   assert.equal(why['vendedor sem avaliação boa'], 3);
+});
+
+test('collectUsed: searches started early (fetched) are judged against the history saved later', async () => {
+  const it = olxItem(OLX_AD);
+  let done;
+  const fetched = new Promise((r) => (done = r));
+  const hist = {};
+  const browserHtml = () => assert.fail('must not search again');
+  const pending = collectUsed({ browserHtml, get: browserHtml, log: () => {}, sleep: async () => {}, hist, today: TODAY, fetched });
+  // today's new prices land in the history while the searches are still running (as in scrape.mjs main)
+  Object.assign(hist, histWith('Placa de Vídeo Asus Dual GeForce RTX 3060 12GB', 2000));
+  done([{ pool: [it], items: [it], ok: true, seen: 1, why: {} }, { pool: [], items: [], ok: true, seen: 0, why: {} }]);
+  const r = await pending;
+  assert.equal(r.olx.ok, true);
+  assert.deepEqual(r.olx.deals.map((d) => [d.id, d.discount]), [['olx-123', 35]]);
+  assert.equal(r.enjoei.deals.length, 0);
 });
