@@ -1011,13 +1011,25 @@ async function load() {
   if (!r.ok) throw new Error(r.status);
   const j = await r.json();
   META = j;
-  ALL = (j.deals || []).filter((d) => d && d.price > 0);
-  RADAR = (j.radar || []).filter((d) => d && d.price > 0);
-  COUPONS = j.coupons || [];
-  STREAMS = (j.streaming || []).filter((x) => x && x.price >= 0).map((x) => ({ group: 'streaming', ...x }));
-  USED = (j.used || []).filter((d) => d && d.price > 0);
+  takeValid();
   return ALL;
 }
+// Só entra o que ainda vale: a coleta põe `validUntil` em cada item, e o que vence depois dela some daqui sozinho.
+function takeValid() {
+  const ok = (d) => d && !(Date.parse(d.validUntil) <= Date.now());
+  ALL = (META.deals || []).filter((d) => ok(d) && d.price > 0);
+  RADAR = (META.radar || []).filter((d) => ok(d) && d.price > 0);
+  COUPONS = (META.coupons || []).filter(ok);
+  STREAMS = (META.streaming || []).filter((x) => ok(x) && x.price >= 0).map((x) => ({ group: 'streaming', ...x }));
+  USED = (META.used || []).filter((d) => ok(d) && d.price > 0);
+}
+// página deixada aberta: confere de novo a cada 5 min e só redesenha se algo venceu
+setInterval(() => {
+  const count = () => ALL.length + RADAR.length + COUPONS.length + STREAMS.length + USED.length;
+  const before = count();
+  takeValid();
+  if (count() !== before) update();
+}, 5 * 60000);
 
 function skeletons() {
   grid.replaceChildren(...Array.from({ length: 8 }, () => Object.assign(document.createElement('div'), { className: 'skeleton' })));
@@ -1179,7 +1191,7 @@ function paintBell() { $('#notifDot').hidden = !N.on; }
 
 // ------------------------------------------------------------------ modo local (node server.mjs)
 // O servidor local coleta no intervalo escolhido aqui e avisa a página assim que termina;
-// as ofertas novas aparecem na hora, sem precisar atualizar. No GitHub Pages a coleta é diária.
+// as ofertas novas aparecem na hora, sem precisar atualizar. No GitHub Pages a coleta roda a cada 6 h.
 let LOCAL = null; // status do servidor local, ou null no site publicado
 const fmtMin = (iso) => {
   const m = Math.round((new Date(iso) - Date.now()) / 60000);
@@ -1190,7 +1202,7 @@ function paintCollector() {
   const label = $('span', up);
   if (!LOCAL) {
     up.classList.remove('is-running');
-    label.textContent = META.updatedAt ? `atualizado ${ago(META.updatedAt)} · coleta diária` : 'sem dados';
+    label.textContent = META.updatedAt ? `atualizado ${ago(META.updatedAt)} · coleta a cada 6 h` : 'sem dados';
     return;
   }
   up.classList.toggle('is-running', !!LOCAL.running);
