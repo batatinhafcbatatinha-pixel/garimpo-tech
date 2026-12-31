@@ -2,7 +2,7 @@
 
 Esta é a branch **`site`**, a versão publicada em **https://batatinhafcbatatinha-pixel.github.io/garimpo-tech/**.
 
-- **Coleta:** o GitHub Actions coleta as ofertas uma vez por dia, às 09:00 (horário de Brasília). O workflow fica na branch `main`, porque o GitHub só dispara agendamentos a partir da branch principal, e publica o conteúdo desta branch.
+- **Coleta:** o GitHub Actions coleta as ofertas a cada 6 horas. O workflow fica na branch `main`, porque o GitHub só dispara agendamentos a partir da branch principal, e publica o conteúdo desta branch.
 - **Atualizar:** não há botão nem seletor de intervalo. O F5 sempre traz a última coleta.
 - **Versão local:** quem quiser escolher o intervalo da coleta e ver as ofertas na hora deve usar a branch `main`, rodando no próprio PC. Lá a Pichau e a Terabyte também funcionam por completo.
 
@@ -17,6 +17,8 @@ Ofertas de **informática com 50% de desconto ou mais**, cupons incluídos: CPU,
 **Fontes:** KaBuM (API), Amazon, Pato Loco, Terabyte (em parte), Promobit e os canais públicos do Telegram @pcdofafapromo, @ofertasbenevides, @ofertasdecomputador, @EconoMister, @LinksBrazil, @gamerdasofertas e @linguicapromocoes. A Pichau bloqueia os servidores do GitHub. Mercado Livre, Shopee e Magalu chegam pelo Telegram e pelo Promobit. Usados: Enjoei (busca pública); a OLX só funciona na versão local, porque bloqueia os servidores do GitHub.
 
 **Expirados:** a cada coleta são apagados os itens encerrados: ofertas que o Promobit deixou de aprovar, posts do Telegram marcados como "esgotado", cupons esgotados e ofertas relâmpago do KaBuM que passaram do horário.
+
+**Validade:** toda oferta tem prazo (`scraper/fresh.mjs`), e a página esconde sozinha o que vencer entre uma coleta e outra. Post do Telegram ou Promobit vale 72 h a partir da data do post (24 h no radar). Oferta de loja sai com 36 h sem o preço ser visto de novo ou com 15 dias no mesmo preço, porque aí já é o preço normal; só volta se cair mais de 3%. Usado sai com 36 h sem o anúncio ser visto de novo e, no Enjoei, assim que é vendido. Antes de publicar, `scraper/check.mjs` confere o arquivo e barra a publicação se achar oferta velha.
 
 **TVs:** só LG, Samsung, Sony e TCL. Cada uma mostra (e filtra por) tamanho, resolução (HD, Full HD, 4K, 8K), taxa de atualização em Hz, tipo de tela (OLED, QD-OLED, Neo QLED, QNED, QLED, Mini LED, NanoCell, LED) e sistema (Google TV, Tizen, webOS…), quando o título traz essas informações.
 
